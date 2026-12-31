@@ -48,7 +48,6 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.compose)
     implementation(libs.core.ktx)
-    implementation(libs.documentfile)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)
     implementation(libs.coil.compose)

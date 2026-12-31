@@ -1,0 +1,36 @@
+package furinar.som
+
+import androidx.compose.runtime.Immutable
+import furinar.biblioteca.Faixa
+
+enum class Repetir { NAO, TUDO, UMA }
+
+sealed interface Sono {
+    /** Hora de parar, no relógio que não volta (`SystemClock.elapsedRealtime`). */
+    data class Ate(val fimMs: Long) : Sono
+    data object FimDaFaixa : Sono
+}
+
+sealed interface Aviso {
+    data class NaoTocou(val titulo: String) : Aviso
+    /** Várias faixas seguidas falharam: parou de tentar. */
+    data object Desistiu : Aviso
+}
+
+/** Um lugar na fila. A mesma faixa pode aparecer mais de uma vez; a `chave` não. */
+@Immutable
+data class NaFila(val chave: Long, val faixa: Faixa, /** Lugar antes do aleatório. */ val original: Int)
+
+@Immutable
+data class Estado(
+    val faixa: Faixa? = null,
+    val tocando: Boolean = false,
+    val duracaoMs: Long = 0,
+    val aleatorio: Boolean = false,
+    val repetir: Repetir = Repetir.NAO,
+    /** Na ordem em que toca. */
+    val fila: List<NaFila> = emptyList(),
+    val posicao: Int = 0,
+    val sono: Sono? = null,
+    val etiquetas: Etiquetas? = null,
+)
