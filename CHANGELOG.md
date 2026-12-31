@@ -1,0 +1,41 @@
+# Changelog
+
+O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/), e o projeto segue o [Semantic Versioning](https://semver.org/lang/pt-BR/). As versões antes da 1.0 são prévias.
+
+## [Unreleased]
+
+## [0.7.0] - 2026-12-31
+
+### Adicionado
+
+- Gêneros e décadas na Biblioteca, que se cruzam, e "Ir ao gênero" no menu da música.
+- Continuar tocando: no fim da fila seguem músicas parecidas da própria biblioteca.
+- Cópia de segurança num arquivo, com playlists, favoritas, contagens e ajustes. Contas e senhas não entram.
+
+### Alterado
+
+- A fila abre inteira, já na música que está tocando.
+
+### Corrigido
+
+- Quando o servidor era refeito, as músicas baixadas apareciam duas vezes.
+
+## [0.6.0] - 2026-12-31
+
+### Adicionado
+
+- Equalizador de dez faixas e velocidade de 0,5× a 2×.
+- Mudar a ordem da fila e das playlists arrastando.
+- Alça para rolar listas compridas, e "Para redescobrir" no início.
+
+### Alterado
+
+- Player redesenhado para o celular deitado.
+
+### Corrigido
+
+- Uma playlist do servidor com a mesma música duas vezes fechava o app.
+
+## Antes da 0.6.0
+
+Músicas do celular e de servidores Subsonic numa biblioteca só, downloads, Maré, letras sincronizadas, videoclipes com letra, transição entre músicas, ReplayGain, widget, Android Auto, Last.fm e ListenBrainz.

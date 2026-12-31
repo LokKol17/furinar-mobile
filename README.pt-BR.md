@@ -27,7 +27,10 @@ O Furinar é um player de música gratuito. Ele toca as músicas do celular e as
 - **Uma biblioteca só.** A música que está no celular e no servidor aparece uma vez, e toca do celular.
 - **Funciona sem internet.** Baixe músicas, álbuns e playlists. O que você já ouviu também fica, até o limite que você escolher.
 - **Videoclipes.** MP4, MKV, WebM e AVI das pastas que você escolher, em tela cheia e com a letra por cima.
+- **Gêneros e décadas.** Navegue por um ou pelo outro, ou cruze os dois: o jazz dos anos 90, por exemplo.
+- **Continua tocando.** Quando a fila acaba, seguem músicas parecidas da sua própria biblioteca. A escolha é feita no celular, e um toque desliga.
 - **O som do seu jeito.** Equalizador de dez faixas com ajustes prontos e velocidade de 0,5× a 2×.
+- **Seus dados são seus.** Guarde playlists, favoritas, contagens e ajustes num arquivo e restaure em outro celular.
 - **E o resto.** Reprodução sem pausas, transição entre músicas, ReplayGain, temporizador, widget, Android Auto, botões do fone, importação de `.m3u8`, Last.fm e ListenBrainz.
 
 ## Privacidade
@@ -47,7 +50,7 @@ Android 8.0 ou mais novo. Em português e inglês.
 ./gradlew :app:assembleDebug      # o app
 ```
 
-O `nucleo` tem a lógica que não precisa do Android, e o `app` tem o resto: Kotlin, Jetpack Compose e Media3. O desenho do projeto está em [`docs/superpowers/specs`](docs/superpowers/specs).
+O `nucleo` tem a lógica que não precisa do Android, e o `app` tem o resto: Kotlin, Jetpack Compose e Media3. Sem uma chave de assinatura, `:app:assembleRelease` gera uma prévia, que convive com o app publicado. O desenho do projeto está em [`docs/DESENHO.md`](docs/DESENHO.md).
 
 ## Créditos
 

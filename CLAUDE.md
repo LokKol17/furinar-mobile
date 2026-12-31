@@ -16,13 +16,13 @@ Player de música para Android em Kotlin, irmão do Furinar de desktop. Dois mó
 - `nucleo`: a lógica que não precisa do Android (letras, cores, Maré, equalizador, protocolo Subsonic, cópia de segurança). JVM pura, com testes.
 - `app`: Compose e Media3. `App.kt` cria um de cada por processo; `som/Tocador.kt` é o dono da fila; `biblioteca/Biblioteca.kt` junta as músicas do celular com as do servidor.
 
-O desenho e as decisões estão em `docs/superpowers/specs/`. Mudou uma decisão, atualize a seção 11.
+O desenho e as decisões estão em `docs/DESENHO.md`. Mudou uma decisão, atualize a seção 11.
 
 ## Compilar
 
 - `./compilar :nucleo:test`: segundos; é onde a lógica deve ser testada.
 - `./compilar :app:compileDebugKotlin`: confere o app.
-- `./compilar :app:assembleDebug` e `:app:assembleRelease`: os APKs.
+- `./compilar :app:assembleDebug` e `:app:assembleRelease`: os APKs. Sem a chave de assinatura, a release sai como prévia, com outro identificador (`docs/PUBLICAR.md`).
 - Caminhos da máquina (SDK, JDK, pasta de build) ficam em `.ambiente`, fora do git.
 
 ## Segurança

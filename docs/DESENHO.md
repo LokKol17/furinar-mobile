@@ -2,11 +2,11 @@
 
 Data: 2026-12-31. Estado: **aprovado em 2026-12-31**. Mudanças depois da aprovação estão na seção 11.
 
-Marcas usadas aqui: **[pedido]** veio do usuário (o autor do Furinar); **[escolhido]** foi mostrado e ele escolheu; **[minha decisão]** é proposta de quem escreveu, aberta a correção.
+Marcas usadas aqui: **[pedido]** é requisito do autor do Furinar; **[escolhido]** foi escolhido entre alternativas; **[minha decisão]** é proposta aberta a correção.
 
 ## 1. Para que serve
 
-Uma opção gratuita e bonita de player no celular, para o Furinar chegar a mais gente **[pedido]**. A referência de experiência é o Symfonium, que o usuário usa e ama; a identidade e as melhores funções vêm do Furinar de desktop.
+Uma opção gratuita e bonita de player no celular, para o Furinar chegar a mais gente **[pedido]**. A referência de experiência é o Symfonium, que o autor usa; a identidade e as melhores funções vêm do Furinar de desktop.
 
 Não pode faltar **[pedido]**:
 
@@ -42,7 +42,7 @@ A lógica portada do desktop usa os **testes do desktop como gabarito**: os caso
 
 ## 3. As telas
 
-Imagens em `telas/`; o código delas em `docs/mockups/telas.html`.
+Imagens em `telas/`; o código delas em `mockups/telas.html`.
 
 ### 3.1 Player: "palco e água" **[escolhido]**
 
@@ -57,13 +57,13 @@ Imagens em `telas/`; o código delas em `docs/mockups/telas.html`.
 
 A superfície da água é o desenho do volume da música inteira. O que já tocou é preenchido com o acento; o que falta é só contorno. A gota corre numa linha fixa.
 
-Medido em 7 músicas reais do usuário (`telas/6-mare-musicas-reais.png`): em volume direto, a maioria vira um muro (em uma delas, só 3 dB entre os trechos baixos e altos). Por isso o desenho usa **contraste por música**:
+Medido em 7 músicas (`telas/6-mare.png`): em volume direto, a maioria vira um muro (em uma delas, só 3 dB entre os trechos baixos e altos). Por isso o desenho usa **contraste por música**:
 
 1. volume médio (RMS) em 200 trechos, em dB;
 2. piso = o maior entre o percentil 8 e (teto − 18 dB); teto = percentil 97; diferença mínima de 4 dB, para não inventar relevo em ruído constante;
 3. normaliza, eleva a 1,3, soma um mínimo visível e suaviza.
 
-O código usado na medição está em `docs/mockups/medir.py`.
+O código usado na medição está em `mockups/medir.py`.
 
 Regras:
 
@@ -181,13 +181,10 @@ Chromecast, tema claro, mais de um servidor, Jellyfin, editar tags, identificar 
 - **Publicação:** na Play Store, conta pessoal nova precisa de 12 testadores por 14 dias seguidos. No Brasil, a verificação de desenvolvedor vale hoje só para algumas lojas; em 2027 deve valer para qualquer instalação. A conta gratuita cobre só 50 aparelhos; a completa custa US$ 25 e pede identidade.
 - **Marca:** o Furinar é projeto de fã inspirado na Furina, de Genshin Impact. Uma loja pode questionar nome, ícone ou texto; manter o aviso de não afiliação e não usar arte oficial.
 - **Chave de assinatura:** perdê-la impede atualizar quem já instalou. Fica fora do repositório, com cópia de segurança indicada pelo usuário.
-- **Máquina de build lenta:** SDK e caches num disco à parte, não no do sistema. O Java 26 instalado pode não servir ao Gradle do Android; nesse caso, um JDK à parte, sem mexer no do sistema.
 
-## 9. O que depende do usuário
+## 9. O que depende do autor
 
-- Aprovar este documento.
-- Na etapa 1: dizer como prefere receber o APK no celular.
-- Antes de qualquer publicação: confirmar o identificador, criar ou autorizar o repositório no GitHub e guardar a chave de assinatura.
+Antes da primeira versão pública: confirmar o identificador do app e guardar a chave de assinatura (veja [PUBLICAR.md](PUBLICAR.md)).
 
 ## 10. Livre para quem constrói
 
@@ -208,10 +205,14 @@ Todas em decisões de quem constrói; nada do que o usuário pediu ou escolheu m
 - **Reordenar uma playlist do servidor** manda a lista inteira, porque a API não tem "mover". Ela é montada na hora sobre a que está lá, para não apagar o que outro aparelho pôs.
 - **Certificados instalados pelo usuário** valem para o servidor de música, e só para ele; os outros serviços exigem HTTPS com certificado do sistema.
 - **Favoritas e playlists que já existiam no celular** não são enviadas ao servidor ao conectar. Uma playlist nova só vai para lá com "Guardar no servidor".
-- **Baixadas que somem do servidor** continuam no celular.
+- **Baixadas que somem do servidor** continuam no celular. Se o servidor foi refeito e a mesma música voltou com outro id, o download passa para ela.
 - **Vídeos** ficam em pastas que o usuário escolhe, sem pedir acesso à galeria. O nome do arquivo dá o título e o artista; as etiquetas do MKV não são lidas.
 - **Letra sobre o vídeo** começa ligada.
 - **Last.fm com a chave do próprio usuário,** como no desktop: o app não carrega uma chave que alguém possa extrair.
 - **Android Auto:** a biblioteca só é mostrada a quem o Android reconhece como confiável, ao carro e ao assistente do Google. As capas saem por endereços sorteados.
 - **Widget** feito com `RemoteViews`, sem a biblioteca Glance.
 - **O app não pede a permissão de notificações.** Os controles de mídia aparecem sem ela.
+- **Gêneros e décadas** (0.7) são uma aba da biblioteca. Um gênero com nomes escritos de jeitos diferentes conta como um. A música do celular sem gênero ou ano usa os do servidor, quando está nos dois.
+- **Continuar tocando** (0.7) vem ligado. Na última da fila entram dez músicas parecidas, por gênero, artista e época, com um pouco de sorte e sem as ouvidas há pouco. Tudo é calculado no celular. O que o usuário põe na fila fica antes das sugestões, e repetir as desliga. Em rede cobrada só entram músicas que já estão no celular, a não ser que a atual já venha da internet.
+- **Cópia de segurança** (0.7) é um arquivo JSON que o usuário guarda onde quiser, com playlists, favoritas, contagens e ajustes. Contas, senhas e pastas não entram. Cada música leva título, artista, álbum e duração, para ser achada mesmo em outro lugar. Restaurar soma ao que existe: contagens ficam com o maior número, e playlists de mesmo nome recebem só o que falta. Repetir não duplica nada.
+- **A fila abre inteira,** já na música atual. Pela metade, a atual podia ficar fora da tela.

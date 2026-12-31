@@ -3,6 +3,9 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// A chave de quem publica fica fora do repositório (docs/PUBLICAR.md)
+val chave = providers.environmentVariable("FURINAR_CHAVE").orNull?.takeIf { it.isNotBlank() }
+
 android {
     namespace = "furinar"
     compileSdk {
@@ -24,13 +27,19 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     androidResources { generateLocaleConfig = true }
+    if (chave != null) signingConfigs.create("publicada") {
+        storeFile = file(chave)
+        storePassword = providers.environmentVariable("FURINAR_CHAVE_SENHA").get()
+        keyAlias = "furinar"
+        keyPassword = storePassword
+    }
     buildTypes {
         debug { applicationIdSuffix = ".dev" }
         release {
-            // Prévia: assinada com a chave de testes e com outro identificador, para não
-            // brigar com a versão publicada, que terá chave própria.
-            applicationIdSuffix = ".previa"
-            signingConfig = signingConfigs.getByName("debug")
+            // Sem a chave, sai uma prévia: assinada com a de testes e com outro
+            // identificador, para não brigar com a versão publicada
+            if (chave == null) applicationIdSuffix = ".previa"
+            signingConfig = signingConfigs.getByName(if (chave == null) "debug" else "publicada")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))

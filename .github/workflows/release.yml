@@ -1,0 +1,64 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Versão e novidades
+        run: |
+          versao="${GITHUB_REF_NAME#v}"
+          if ! grep -qF "versionName = \"$versao\"" app/build.gradle.kts; then
+            echo "::error::A tag é $versao, mas app/build.gradle.kts tem outra versão"; exit 1
+          fi
+          awk -v v="$versao" 'index($0, "## [" v "]") == 1 { f = 1; next } f && /^## \[/ { exit } f' CHANGELOG.md > notas.md
+          if ! grep -q '[^[:space:]]' notas.md; then
+            echo "::error::CHANGELOG.md não tem a seção [$versao]"; exit 1
+          fi
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      # Sem cache: nada de fora entra no APK assinado
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-disabled: true
+
+      # A chave só existe neste passo
+      - name: Compilar e assinar
+        env:
+          CHAVE_BASE64: ${{ secrets.FURINAR_CHAVE_BASE64 }}
+          FURINAR_CHAVE_SENHA: ${{ secrets.FURINAR_CHAVE_SENHA }}
+        run: |
+          if [ -z "$CHAVE_BASE64" ] || [ -z "$FURINAR_CHAVE_SENHA" ]; then
+            echo "::error::Faltam os segredos da chave (docs/PUBLICAR.md)"; exit 1
+          fi
+          export FURINAR_CHAVE="$RUNNER_TEMP/furinar.jks"
+          trap 'rm -f "$FURINAR_CHAVE"' EXIT
+          base64 -d <<<"$CHAVE_BASE64" > "$FURINAR_CHAVE"
+          ./gradlew --no-daemon --no-configuration-cache :app:assembleRelease
+
+      - name: Publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir dist
+          cp app/build/outputs/apk/release/app-release.apk dist/furinar-android.apk
+          (cd dist && sha256sum furinar-android.apk > SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" dist/* --title "Furinar para Android ${GITHUB_REF_NAME#v}" --notes-file notas.md --verify-tag
