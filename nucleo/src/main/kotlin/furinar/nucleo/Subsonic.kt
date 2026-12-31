@@ -115,6 +115,7 @@ data class FaixaRemota(
     val tamanho: Long,
     val sufixo: String,
     val capa: String?,
+    val generos: List<String> = emptyList(),
 )
 
 data class PlaylistRemota(
@@ -421,6 +422,8 @@ private fun faixa(f: JSONObject): FaixaRemota? {
         tamanho = f.optLong("size").coerceAtLeast(0),
         sufixo = f.texto("suffix").orEmpty(),
         capa = f.texto("coverArt"),
+        // O OpenSubsonic manda a lista; os outros, um texto só
+        generos = lerGeneros(f.objetos("genres").mapNotNull { it.texto("name") }.ifEmpty { listOfNotNull(f.texto("genre")) }.joinToString(";")),
     )
 }
 

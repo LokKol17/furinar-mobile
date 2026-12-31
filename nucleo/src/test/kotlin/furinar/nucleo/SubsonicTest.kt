@@ -126,15 +126,15 @@ class SubsonicTest {
             ok(
                 """"searchResult3":{"song":[
                 {"id":"a","title":"Um","artist":"Ana","album":"Lá","albumId":"al","track":3,"discNumber":2,"year":2020,"duration":61,
-                 "created":"2026-01-02T03:04:05Z","size":1234,"suffix":"flac","coverArt":"mf-a","replayGain":{"trackGain":-6.0,"trackPeak":0.5}},
-                {"id":7,"title":"","track":"x","replayGain":{},"created":"ontem"},
+                 "created":"2026-01-02T03:04:05Z","size":1234,"suffix":"flac","coverArt":"mf-a","genre":"Rock","genres":[{"name":"Rock"},{"name":"Indie"}],"replayGain":{"trackGain":-6.0,"trackPeak":0.5}},
+                {"id":7,"title":"","track":"x","genre":"Jazz","genres":"x","replayGain":{},"created":"ontem"},
                 {"title":"sem id"},{"id":"v","isVideo":true}]}""",
             )
         }
         val (a, b) = c.musicas(500, 500).also { assertEquals(2, it.size) }
-        assertEquals(FaixaRemota("a", "Um", "Ana", "Lá", "al", 2003, 2020, 61, 1767323045, a.ganho, 1234, "flac", "mf-a"), a)
+        assertEquals(FaixaRemota("a", "Um", "Ana", "Lá", "al", 2003, 2020, 61, 1767323045, a.ganho, 1234, "flac", "mf-a", listOf("Rock", "Indie")), a)
         assertEquals(.501f, a.ganho!!, .001f)
-        assertEquals(FaixaRemota("7", "7", null, null, null, 0, 0, 0, 0, null, 0, "", null), b)
+        assertEquals(FaixaRemota("7", "7", null, null, null, 0, 0, 0, 0, null, 0, "", null, listOf("Jazz")), b)
         assertEquals("500", pedidos.single().campo("songOffset"))
         assertEquals("", pedidos.single().campo("query"))
         assertEquals(emptyList(), servidor { ok(""""searchResult3":{}""") }.musicas(0, 500))
