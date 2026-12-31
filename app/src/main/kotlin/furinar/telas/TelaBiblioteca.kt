@@ -65,13 +65,14 @@ import furinar.biblioteca.Playlist
 import furinar.servidor.Sincronia
 import kotlinx.coroutines.launch
 
-private val GUIAS = listOf(R.string.musicas, R.string.albuns, R.string.artistas, R.string.playlists)
+private val GUIAS = listOf(R.string.musicas, R.string.albuns, R.string.artistas, R.string.playlists, R.string.videos)
 
 @Composable
 fun TelaBiblioteca(nav: Navegador) {
     val app = lembrarApp()
     val todas by app.biblioteca.faixas.collectAsStateWithLifecycle()
     val musicas by app.ordenadas.musicas.collectAsStateWithLifecycle()
+    val videos by app.biblioteca.videos.collectAsStateWithLifecycle()
     val conta by app.servidor.conta.collectAsStateWithLifecycle()
     val paginas = rememberPagerState { GUIAS.size }
     val escopo = rememberCoroutineScope()
@@ -82,7 +83,7 @@ fun TelaBiblioteca(nav: Navegador) {
             }
             Botao(Icones.ajustes, stringResource(R.string.configuracoes)) { nav.abrir(Destino.Configuracoes) }
         }
-        if (todas?.isEmpty() == true) return@Column SemMusicas(nav)
+        if (todas?.isEmpty() == true && videos.isNullOrEmpty()) return@Column SemMusicas(nav)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(start = 10.dp)) {
                 GUIAS.forEachIndexed { i, nome ->
@@ -103,19 +104,21 @@ fun TelaBiblioteca(nav: Navegador) {
                     }
                 }
             }
-            if (conta != null) BotaoDeOrigem()
+            if (conta != null && paginas.currentPage < 3) BotaoDeOrigem()
             BotaoDeOrdem(paginas.currentPage)
         }
         Puxar {
             HorizontalPager(paginas, Modifier.fillMaxSize()) { pagina ->
                 when (pagina) {
                     0 -> musicas?.let {
-                        if (it.isEmpty()) Rolavel { Vazio(stringResource(R.string.nada_desta_origem), stringResource(R.string.nada_desta_origem_dica)) }
+                        if (todas?.isEmpty() == true) Rolavel { SemMusicas(nav) }
+                        else if (it.isEmpty()) Rolavel { Vazio(stringResource(R.string.nada_desta_origem), stringResource(R.string.nada_desta_origem_dica)) }
                         else ListaDeFaixas(nav, it)
                     }
                     1 -> GradeDeAlbuns(nav)
                     2 -> ListaDeArtistas(nav)
-                    else -> ListaDePlaylists(nav)
+                    3 -> ListaDePlaylists(nav)
+                    else -> ListaDeVideos(nav)
                 }
             }
         }
@@ -137,6 +140,7 @@ private fun Puxar(conteudo: @Composable () -> Unit) {
                 lendo = true
                 app.servidor.sincronizar(forcar = true)
                 if (app.navegador.permitido) app.biblioteca.atualizar()
+                app.biblioteca.atualizarVideos()
                 lendo = false
             }
         },

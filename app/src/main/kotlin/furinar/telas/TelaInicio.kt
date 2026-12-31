@@ -74,8 +74,9 @@ fun TelaInicio(nav: Navegador) {
                 Atalho(Icones.estrela, stringResource(R.string.favoritas), Ouro) { nav.abrir(Destino.Favoritas) }
                 Atalho(Icones.onda, stringResource(R.string.mais_tocadas), MaterialTheme.colorScheme.primary) { nav.abrir(Destino.MaisTocadas) }
             }
-            if (conta != null) Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 2.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Atalho(Icones.baixada, stringResource(R.string.baixadas), MaterialTheme.colorScheme.primary) { nav.abrir(Destino.Baixadas) }
+            Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 2.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (conta != null) Atalho(Icones.baixada, stringResource(R.string.baixadas), MaterialTheme.colorScheme.primary) { nav.abrir(Destino.Baixadas) }
+                Atalho(Icones.video, stringResource(R.string.videos), MaterialTheme.colorScheme.primary) { nav.abrir(Destino.Videos) }
             }
             Prateleira(stringResource(R.string.continue_ouvindo), ouvidos, nav)
             Prateleira(stringResource(R.string.chegou_agora), novos, nav)

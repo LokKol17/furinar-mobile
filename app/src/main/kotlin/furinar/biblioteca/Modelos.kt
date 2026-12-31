@@ -18,7 +18,7 @@ data class Remota(val id: String, val tamanho: Long, val capa: String?, val ganh
 data class Faixa(
     /**
      * O que o Furinar usa para guardar favorita, contagem e playlist: o caminho
-     * do arquivo, ou `srv:<id>`. O id do Android muda se o índice dele for refeito.
+     * do arquivo, `srv:<id>`, ou `vid:<documento>` num vídeo. O id do Android muda se o índice dele for refeito.
      */
     val chave: String,
     val uri: Uri,

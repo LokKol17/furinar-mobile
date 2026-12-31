@@ -6,6 +6,8 @@ import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.os.Process
+import android.util.Log
+import furinar.BuildConfig
 import furinar.biblioteca.Banco
 import furinar.biblioteca.Faixa
 import furinar.nucleo.Medidor
@@ -30,18 +32,25 @@ class LeitorDeMare(private val contexto: Context, private val banco: Banco, priv
         }, "mare")
     }.asCoroutineDispatcher()
 
+    private val falharam = HashSet<String>()
+
     /** O desenho (0 a 1), ou `null` se a faixa não tem um ou ainda não chegou inteira do servidor. */
     suspend fun ler(faixa: Faixa): FloatArray? = withContext(fio) {
-        if (faixa.duracaoMs > DURACAO_MAXIMA_MS || faixa.video) return@withContext null
+        if (faixa.duracaoMs > DURACAO_MAXIMA_MS) return@withContext null
         val guardada = banco.mare(faixa)
         if (guardada != null) return@withContext guardada.takeIf { it.isNotEmpty() }
+        if (faixa.chave in falharam) return@withContext null
         val arquivo = if (faixa.noCelular) null else armazem.completo(faixa.remota!!.id) ?: return@withContext null
         val nova = try {
             medir(faixa, arquivo)
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
-            null // formato que o Android não decodifica: a linha fica lisa
+        } catch (e: Exception) {
+            if (BuildConfig.DEBUG) Log.w("Furinar", "maré", e)
+            // Formato que o Android não decodifica, ou um tropeço do decodificador:
+            // a linha fica lisa, e tenta de novo na próxima vez que o app abrir
+            falharam += faixa.chave
+            return@withContext null
         }
         banco.guardarMare(faixa, nova)
         nova

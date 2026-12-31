@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -101,14 +102,26 @@ fun TelaPlayer(nav: Navegador, arte: Arte) {
             // Nada atrás do player recebe toque
             .clickable(remember { MutableInteractionSource() }, null) {},
     ) {
-        if (maxWidth > maxHeight) {
+        val video = estado.faixa?.video == true
+        val deitado = maxWidth > maxHeight
+        LaunchedEffect(video, deitado) {
+            if (!video) nav.telaCheia = false
+            if (!video || !deitado) nav.semCheia = false
+        }
+        if (video) VendoVideo(estado.tocando)
+        // Num tablet, deitado é o normal: lá, só pelo botão
+        val celular = LocalConfiguration.current.smallestScreenWidthDp < 600
+        if (video && (nav.telaCheia || (deitado && celular && !nav.semCheia))) {
+            VideoCheio(nav, estado, arte, lembrarMare(estado))
+        } else if (deitado) {
             Row(Modifier.fillMaxSize()) {
                 Palco(nav, arte, estado, Modifier.weight(1f).fillMaxHeight())
                 Painel(nav, arte, estado, Modifier.weight(1f).fillMaxHeight().statusBarsPadding())
             }
         } else {
             val folga = 1f + (LocalDensity.current.fontScale - 1f).coerceIn(0f, 1f) * .3f
-            val agua = (maxHeight * .44f).coerceIn(340.dp, 400.dp) * folga
+            // Com vídeo, o palco divide o espaço com a letra: a água cede um pouco
+            val agua = (maxHeight * .44f).coerceIn(340.dp, if (video) 352.dp else 400.dp) * folga
             Palco(nav, arte, estado, Modifier.fillMaxWidth().height(maxHeight - agua + 2.dp))
             Painel(nav, arte, estado, Modifier.align(Alignment.BottomStart).fillMaxWidth().height(agua + ALTURA_MARE))
         }
@@ -122,7 +135,9 @@ private fun Palco(nav: Navegador, arte: Arte, estado: Estado, modifier: Modifier
     val escopo = rememberCoroutineScope()
     val lado = remember { Animatable(0f) }
     val limite = with(LocalDensity.current) { 80.dp.toPx() }
-    val verLetra = nav.verLetra
+    val video = estado.faixa?.video == true
+    val letraNoVideo by app.preferencias.letraNoVideo.fluxo.collectAsStateWithLifecycle()
+    val verLetra = if (video) letraNoVideo else nav.verLetra
 
     Box(
         modifier
@@ -142,7 +157,9 @@ private fun Palco(nav: Navegador, arte: Arte, estado: Estado, modifier: Modifier
         Crossfade(arte, animationSpec = tween(600), label = "nevoa") { a ->
             Box(Modifier.fillMaxSize().drawBehind { nevoa(a, cores, verLetra) })
         }
-        if (verLetra) {
+        if (video) {
+            VideoNoPalco(nav, estado, arte, verLetra)
+        } else if (verLetra) {
             Box(Modifier.fillMaxSize().statusBarsPadding().padding(top = 50.dp)) { LetraNoPalco(nav, estado) }
         } else {
             Crossfade(arte, Modifier.fillMaxSize(), tween(450), label = "capa") { a ->
@@ -161,7 +178,7 @@ private fun Palco(nav: Navegador, arte: Arte, estado: Estado, modifier: Modifier
         ) {
             Botao(Icones.desce, stringResource(R.string.fechar_player)) { nav.player = false }
             Text(
-                estado.faixa?.album.orEmpty(), Modifier.weight(1f), color = cores.suave, fontSize = 14.sp,
+                if (video) stringResource(R.string.videos) else estado.faixa?.album.orEmpty(), Modifier.weight(1f), color = cores.suave, fontSize = 14.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
             )
             Botao(Icones.mais, stringResource(R.string.mais_opcoes)) { estado.faixa?.let { nav.folha = Folha.DaFaixa(it) } }
@@ -269,7 +286,7 @@ private fun Painel(nav: Navegador, arte: Arte, estado: Estado, modifier: Modifie
                     Text(faixa?.titulo.orEmpty(), Modifier.basicMarquee(iterations = 2), maxLines = 1, style = TituloFaixa)
                     Text(
                         faixa?.artista ?: stringResource(R.string.artista_desconhecido),
-                        Modifier.clickable(enabled = faixa?.artista != null) { faixa?.artista?.let { nav.abrir(Destino.DoArtista(it)) } }.padding(vertical = 3.dp),
+                        Modifier.clickable(enabled = faixa?.artista != null && !faixa.video) { faixa?.artista?.let { nav.abrir(Destino.DoArtista(it)) } }.padding(vertical = 3.dp),
                         color = cores.suave, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -310,6 +327,7 @@ private fun Controles(estado: Estado) {
             Modifier.size(76.dp).clip(CircleShape).background(cores.acento).clickable(role = Role.Button, onClick = tocador::alternar),
             contentAlignment = Alignment.Center,
         ) {
+            AnelDeEspera(estado.carregando, cores.sobreAcento.copy(alpha = .55f))
             Icon(
                 if (estado.tocando) Icones.pausar else Icones.tocar, stringResource(if (estado.tocando) R.string.pausar else R.string.tocar),
                 Modifier.size(32.dp), tint = cores.sobreAcento,
@@ -333,8 +351,13 @@ private fun Controles(estado: Estado) {
 @Composable
 private fun Rodape(nav: Navegador, estado: Estado) {
     val abrirSaida = lembrarSaidaDeAudio()
+    val letraNoVideo = lembrarApp().preferencias.letraNoVideo
+    val noVideo by letraNoVideo.fluxo.collectAsStateWithLifecycle()
+    val video = estado.faixa?.video == true
     Row(Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        Pe(Icones.letra, stringResource(R.string.letra), nav.verLetra) { nav.verLetra = !nav.verLetra }
+        Pe(Icones.letra, stringResource(R.string.letra), if (video) noVideo else nav.verLetra) {
+            if (video) letraNoVideo.valor = !noVideo else nav.verLetra = !nav.verLetra
+        }
         Pe(Icones.fila, stringResource(R.string.fila), false) { nav.folha = Folha.Fila }
         Pe(Icones.lua, stringResource(R.string.dormir), estado.sono != null) { nav.folha = Folha.Dormir }
         Pe(Icones.saida, stringResource(R.string.saida), false, abrirSaida)

@@ -149,7 +149,7 @@ private fun MenuDaFaixa(nav: Navegador, f: Folha.DaFaixa, escopo: CoroutineScope
         }
         LinhasDeDownload(nav, listOf(faixa), recado)
         if (faixa.album != null) LinhaDeMenu(Icones.disco, stringResource(R.string.ir_album), detalhe = faixa.album) { nav.abrir(Destino.DoAlbum(faixa.albumChave)) }
-        if (faixa.artista != null) LinhaDeMenu(Icones.pessoa, stringResource(R.string.ir_artista), detalhe = faixa.artista) { nav.abrir(Destino.DoArtista(faixa.artista)) }
+        if (faixa.artista != null && !faixa.video) LinhaDeMenu(Icones.pessoa, stringResource(R.string.ir_artista), detalhe = faixa.artista) { nav.abrir(Destino.DoArtista(faixa.artista)) }
         if (f.playlist?.soLeitura == false) LinhaDeMenu(Icones.fechar, stringResource(R.string.tirar_playlist)) {
             nav.folha = null
             escopo.launch { app.biblioteca.tirar(f.playlist, faixa) }
@@ -203,7 +203,7 @@ private fun EscolherPlaylist(nav: Navegador, faixas: List<Faixa>, escopo: Corout
     LazyColumn {
         item { LinhaDeMenu(Icones.adicionar, stringResource(R.string.nova_playlist), cor = MaterialTheme.colorScheme.primary) { nav.folha = Folha.NovaPlaylist(faixas) } }
         items(playlists.filterNot { it.soLeitura }, key = { it.id }) { p ->
-            LinhaDeMenu(Icones.ordem, p.nome, detalhe = if (p.doServidor) stringResource(R.string.no_servidor) else null) {
+            LinhaDeMenu(Icones.ordem, p.nome, detalhe = if (p.doServidor) stringResource(R.string.origem_servidor) else null) {
                 nav.folha = null
                 escopo.launch { 
                     recado(

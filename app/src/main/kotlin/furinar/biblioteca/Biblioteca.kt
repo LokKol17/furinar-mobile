@@ -4,6 +4,7 @@ import android.content.Context
 import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.MediaStore
 import furinar.Preferencias
 import furinar.nucleo.FaixaRemota
@@ -20,9 +21,11 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -32,6 +35,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+
+private const val INTERVALO_VIDEOS_MS = 60_000L
 
 /** As músicas do celular e do servidor numa lista só, e o que o usuário fez com elas. */
 class Biblioteca(
@@ -48,15 +53,11 @@ class Biblioteca(
         if (celular == null || remotas == null) null else juntar(celular, remotas)
     }.preparar(null)
 
-    /** Uma faixa que está nos dois lugares responde pelas duas chaves. */
-    val porChave: StateFlow<Map<String, Faixa>> = derivar(emptyMap()) { l ->
-        HashMap<String, Faixa>(l.size * 2).apply {
-            l.forEach { f ->
-                put(f.chave, f)
-                if (f.noCelular && f.remota != null) put(chaveDoServidor(f.remota.id), f)
-            }
-        }
-    }
+    private val _videos = MutableStateFlow<List<Faixa>?>(null)
+    /** Os vídeos das pastas escolhidas, por título; `null` até a primeira leitura. */
+    val videos: StateFlow<List<Faixa>?> = _videos.asStateFlow()
+
+    val porChave: StateFlow<Map<String, Faixa>> = combine(faixas, _videos) { f, v -> indexar(f.orEmpty(), v.orEmpty()) }.preparar(emptyMap())
     val albuns: StateFlow<List<Album>> = derivar(emptyList(), SharingStarted.Lazily, ::agruparAlbuns)
     val artistas: StateFlow<List<Artista>> = derivar(emptyList(), SharingStarted.Lazily, ::agruparArtistas)
 
@@ -87,6 +88,8 @@ class Biblioteca(
     private val mudancas = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val umaPorVez = Mutex()
     private var observando = false
+    private val umaPorVezVideos = Mutex()
+    private var videosLidos = 0L
 
     init {
         escopo.launch(Dispatchers.IO) {
@@ -94,6 +97,8 @@ class Biblioteca(
             _escutas.value = banco.escutas()
             minhasPlaylists.value = banco.playlists()
         }
+        escopo.launch(Dispatchers.IO) { _videos.compareAndSet(null, banco.videos().porTitulo()) }
+        escopo.launch { preferencias.pastasDeVideo.fluxo.drop(1).collect { atualizarVideos() } }
         // Copiar um álbum avisa a cada arquivo: espera sossegar
         @OptIn(FlowPreview::class)
         escopo.launch { mudancas.debounce(2_000).collect { atualizar() } }
@@ -105,6 +110,15 @@ class Biblioteca(
 
     private fun <T> derivar(vazio: T, quando: SharingStarted = SharingStarted.Eagerly, conta: (List<Faixa>) -> T): StateFlow<T> =
         faixas.map { conta(it.orEmpty()) }.preparar(vazio, quando)
+
+    /** Uma faixa que está nos dois lugares responde pelas duas chaves. */
+    private fun indexar(musicas: List<Faixa>, videos: List<Faixa>) = HashMap<String, Faixa>((musicas.size + videos.size) * 2).apply {
+        musicas.forEach { f ->
+            put(f.chave, f)
+            if (f.noCelular && f.remota != null) put(chaveDoServidor(f.remota.id), f)
+        }
+        videos.forEach { put(it.chave, it) }
+    }
 
     /** Sem a permissão das músicas do celular, ficam só as do servidor. */
     fun semCelular() {
@@ -133,6 +147,26 @@ class Biblioteca(
             completarAnos(lidas)
         } else {
             semCelular()
+        }
+    }
+
+    /** Percorre as pastas de vídeo. Sem [forcar], só se já faz um tempo. */
+    suspend fun atualizarVideos(forcar: Boolean = true) = umaPorVezVideos.withLock {
+        val agora = SystemClock.elapsedRealtime()
+        if (!forcar && videosLidos != 0L && agora - videosLidos < INTERVALO_VIDEOS_MS) return@withLock
+        videosLidos = agora
+        val pastas = preferencias.pastasDeVideo.valor
+        withContext(Dispatchers.IO) {
+            val guardados = banco.videos().associateBy { it.chave }
+            val lista = listarVideos(contexto, pastas).associateByTo(LinkedHashMap()) { it.chave }
+            lista.replaceAll { chave, v -> guardados[chave]?.takeIf { it.modificada == v.modificada }?.copy(uri = v.uri) ?: v }
+            _videos.value = lista.values.toList().porTitulo()
+            // Abrir um a um demora: a lista vai se completando
+            lista.values.filter { it.duracaoMs == POR_LER }.chunked(12).forEach { leva ->
+                leva.forEach { lista[it.chave] = lerVideo(contexto, it) }
+                _videos.value = lista.values.toList().porTitulo()
+            }
+            if (lista != guardados) banco.guardarVideos(lista.values.toList())
         }
     }
 
@@ -246,8 +280,8 @@ class Biblioteca(
 
     /** Todas as faixas, esperando a primeira leitura. */
     suspend fun prontas(): Map<String, Faixa> {
-        val lista = faixas.first { it != null }!!
-        // O índice por chave sai logo depois da lista
-        return if (lista.isEmpty()) emptyMap() else porChave.first { it.isNotEmpty() }
+        val musicas = faixas.filterNotNull().first()
+        val videos = _videos.filterNotNull().first()
+        return withContext(Dispatchers.Default) { indexar(musicas, videos) }
     }
 }

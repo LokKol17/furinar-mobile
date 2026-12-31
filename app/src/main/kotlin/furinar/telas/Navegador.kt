@@ -18,6 +18,7 @@ sealed interface Destino {
     data object Favoritas : Destino
     data object MaisTocadas : Destino
     data object Baixadas : Destino
+    data object Videos : Destino
     data object Configuracoes : Destino
     data object Servidor : Destino
     /** O pedido de acesso às músicas do celular, para quem começou só com o servidor. */
@@ -45,6 +46,10 @@ class Navegador {
     val pilha = mutableStateListOf<Destino>()
     var player by mutableStateOf(false)
     var verLetra by mutableStateOf(false)
+    /** Pedida pelo botão; com o celular deitado, a tela cheia vem sozinha. */
+    var telaCheia by mutableStateOf(false)
+    /** Saiu da tela cheia com o celular deitado: não volta até ficar em pé. */
+    var semCheia by mutableStateOf(false)
     var folha by mutableStateOf<Folha?>(null)
     /** Se o Android deixa ler as músicas do celular. */
     var permitido by mutableStateOf(false)
@@ -62,6 +67,11 @@ class Navegador {
     suspend fun recado(texto: String) {
         recados.currentSnackbarData?.dismiss()
         recados.showSnackbar(texto)
+    }
+
+    fun sairDaTelaCheia() {
+        telaCheia = false
+        semCheia = true
     }
 
     fun irPara(nova: Aba) {

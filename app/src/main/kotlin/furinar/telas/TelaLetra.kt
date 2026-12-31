@@ -19,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableDoubleState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
@@ -44,6 +45,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.ResolvedTextDirection
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -57,17 +59,17 @@ import furinar.nucleo.progressoDaLinha
 import furinar.som.Estado
 import kotlinx.coroutines.delay
 
-private val EstiloLetra = TextStyle(
+val EstiloLetra = TextStyle(
     fontFamily = Familjen, fontWeight = FontWeight.Bold, fontSize = 30.sp, lineHeight = 35.sp, letterSpacing = (-.012).em,
 )
 private const val PAUSA_AO_ROLAR_MS = 4_000L
 
+/** A letra da faixa atual; `null` enquanto procura. */
 @Composable
-fun LetraNoPalco(nav: Navegador, estado: Estado) {
+fun lembrarLetra(estado: Estado, tentativa: Int = 0): Resposta? {
     val app = lembrarApp()
-    val faixa = estado.faixa ?: return
+    val faixa = estado.faixa ?: return null
     val daInternet by app.preferencias.letrasDaInternet.fluxo.collectAsStateWithLifecycle()
-    var tentativa by remember { mutableIntStateOf(0) }
     var resposta by remember(faixa.chave) { mutableStateOf<Resposta?>(null) }
     val etiquetas = estado.etiquetas
     LaunchedEffect(faixa.chave, etiquetas == null, etiquetas?.letra, daInternet, tentativa) {
@@ -75,17 +77,50 @@ fun LetraNoPalco(nav: Navegador, estado: Estado) {
         if (etiquetas == null) delay(1_500)
         resposta = app.letras.buscar(faixa, etiquetas?.letra)
     }
-    val voltar = Modifier.clickable(
+    return resposta
+}
+
+/** Onde a música está, em segundos, a cada quadro enquanto toca. */
+@Composable
+fun lembrarTempo(linhas: List<Linha>, tocando: Boolean): MutableDoubleState {
+    val tocador = lembrarApp().tocador
+    val tempo = remember(linhas) { mutableDoubleStateOf(tocador.posicaoMs() / 1000.0) }
+    LaunchedEffect(linhas, tocando) {
+        while (true) {
+            if (tocando) withFrameNanos { } else delay(250)
+            tempo.doubleValue = tocador.posicaoMs() / 1000.0
+        }
+    }
+    return tempo
+}
+
+/** Com [emVideo], a letra divide o palco com o vídeo: menor, e tocar nela não a troca pela capa. */
+@Composable
+fun LetraNoPalco(nav: Navegador, estado: Estado, emVideo: Boolean = false) {
+    if (estado.faixa == null) return
+    val daInternet by lembrarApp().preferencias.letrasDaInternet.fluxo.collectAsStateWithLifecycle()
+    var tentativa by remember { mutableIntStateOf(0) }
+    val resposta = lembrarLetra(estado, tentativa)
+    val voltar = if (emVideo) Modifier else Modifier.clickable(
         remember { MutableInteractionSource() }, null, onClickLabel = stringResource(R.string.mostrar_capa),
     ) { nav.verLetra = false }
 
+    if (emVideo && (resposta == Resposta.NaoTem || resposta == Resposta.SemRede)) {
+        Box(Modifier.fillMaxSize().padding(horizontal = 28.dp), Alignment.Center) {
+            Text(
+                stringResource(if (resposta == Resposta.NaoTem) R.string.sem_letra else R.string.letra_sem_rede),
+                color = LocalCores.current.suave, textAlign = TextAlign.Center,
+            )
+        }
+        return
+    }
     when (val r = resposta) {
         null -> Box(Modifier.fillMaxSize().then(voltar))
         is Resposta.Achou -> when (val letra = r.letra) {
-            is Letra.Sincronizada -> Sincronizada(letra.linhas, estado.tocando, voltar)
+            is Letra.Sincronizada -> Sincronizada(letra.linhas, estado.tocando, emVideo, voltar)
             is Letra.Livre -> Column(
                 Modifier.fillMaxSize().then(voltar).sumindoNasPontas().verticalScroll(rememberScrollState())
-                    .padding(start = 24.dp, end = 24.dp, top = 40.dp, bottom = 90.dp),
+                    .padding(start = 24.dp, end = 24.dp, top = if (emVideo) 18.dp else 40.dp, bottom = 90.dp),
             ) {
                 letra.linhas.forEach { Text(it, style = EstiloLetra.copy(fontSize = 22.sp, lineHeight = 30.sp)) }
             }
@@ -105,15 +140,10 @@ fun LetraNoPalco(nav: Navegador, estado: Estado) {
 }
 
 @Composable
-private fun Sincronizada(linhas: List<Linha>, tocando: Boolean, voltar: Modifier) {
+private fun Sincronizada(linhas: List<Linha>, tocando: Boolean, emVideo: Boolean, voltar: Modifier) {
     val tocador = lembrarApp().tocador
-    val tempo = remember(linhas) { mutableDoubleStateOf(tocador.posicaoMs() / 1000.0) }
-    LaunchedEffect(linhas, tocando) {
-        while (true) {
-            if (tocando) withFrameNanos { } else delay(250)
-            tempo.doubleValue = tocador.posicaoMs() / 1000.0
-        }
-    }
+    val estilo = if (emVideo) EstiloLetra.copy(fontSize = 23.sp, lineHeight = 28.sp) else EstiloLetra
+    val tempo = lembrarTempo(linhas, tocando)
     val atual by remember(linhas) { derivedStateOf { indiceDaLinha(linhas, tempo.doubleValue) } }
     val lista = rememberLazyListState(initialFirstVisibleItemIndex = maxOf(0, atual))
     var soltoAte by remember { mutableLongStateOf(0L) }
@@ -134,7 +164,7 @@ private fun Sincronizada(linhas: List<Linha>, tocando: Boolean, voltar: Modifier
         LazyColumn(
             Modifier.fillMaxSize().sumindoNasPontas(),
             state = lista,
-            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = maxHeight * .36f, bottom = maxHeight * .6f),
+            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = maxHeight * if (emVideo) .24f else .36f, bottom = maxHeight * .6f),
             verticalArrangement = Arrangement.spacedBy(17.dp),
         ) {
             itemsIndexed(linhas) { i, linha ->
@@ -144,6 +174,7 @@ private fun Sincronizada(linhas: List<Linha>, tocando: Boolean, voltar: Modifier
                         soltoAte = 0
                         tocador.irPara((linha.tempo * 1000).toLong())
                     },
+                    estilo,
                 )
             }
         }
@@ -152,7 +183,7 @@ private fun Sincronizada(linhas: List<Linha>, tocando: Boolean, voltar: Modifier
 
 /** [quando]: antes (-1), agora (0) ou depois (1). A linha de agora enche conforme é cantada. */
 @Composable
-private fun LinhaCantada(texto: String, quando: Int, progresso: () -> Float, modifier: Modifier) {
+fun LinhaCantada(texto: String, quando: Int, progresso: () -> Float, modifier: Modifier, estilo: TextStyle) {
     val cores = LocalCores.current
     var medida by remember { mutableStateOf<TextLayoutResult?>(null) }
     Text(
@@ -166,7 +197,7 @@ private fun LinhaCantada(texto: String, quando: Int, progresso: () -> Float, mod
                 else -> encher(m, progresso(), cores)
             }
         },
-        color = cores.texto, style = EstiloLetra, onTextLayout = { medida = it },
+        color = cores.texto, style = estilo, onTextLayout = { medida = it },
     )
 }
 

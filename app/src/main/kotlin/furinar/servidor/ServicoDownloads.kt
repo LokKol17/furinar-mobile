@@ -15,14 +15,17 @@ import androidx.core.content.ContextCompat
 import furinar.R
 import furinar.app
 import furinar.biblioteca.chaveDoServidor
+import furinar.biblioteca.lerCapa
 import furinar.nucleo.ErroServidor
 import furinar.telas.Principal
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import java.io.IOException
+import kotlinx.coroutines.withContext
 
 private const val CANAL = "downloads"
 private const val AVISO = 2
@@ -97,6 +100,10 @@ class ServicoDownloads : Service() {
                     }
                 }
                 feitas++
+                // A capa vem junto, para aparecer sem internet
+                faixas[chaveDoServidor(id)]?.takeIf { !it.noCelular }?.let { f ->
+                    withContext(Dispatchers.IO) { listOf(false, true).forEach { lerCapa(this@ServicoDownloads, f.uri, 320, it) } }
+                }
                 falhas = 0
             } catch (e: ErroServidor) {
                 when {

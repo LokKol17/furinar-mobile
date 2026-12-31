@@ -5,6 +5,7 @@ import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import android.net.Uri
 
 /**
  * O que é do usuário e o que custa caro refazer. A lista de músicas não fica
@@ -12,7 +13,7 @@ import android.database.sqlite.SQLiteOpenHelper
  * `caminho` guarda a chave da [Faixa].
  * Bloqueia: nunca chamar na thread da tela.
  */
-class Banco(contexto: Context) : SQLiteOpenHelper(contexto, "furinar.db", null, 1) {
+class Banco(contexto: Context) : SQLiteOpenHelper(contexto, "furinar.db", null, 2) {
     init {
         setWriteAheadLoggingEnabled(true)
     }
@@ -32,9 +33,18 @@ class Banco(contexto: Context) : SQLiteOpenHelper(contexto, "furinar.db", null, 
         db.execSQL("CREATE TABLE mares(caminho TEXT PRIMARY KEY, modificada INTEGER NOT NULL, pontos BLOB)")
         db.execSQL("CREATE TABLE anos(caminho TEXT PRIMARY KEY, ano INTEGER NOT NULL) WITHOUT ROWID")
         db.execSQL("CREATE TABLE letras(caminho TEXT PRIMARY KEY, texto TEXT, quando INTEGER NOT NULL)")
+        onUpgrade(db, 1, 2)
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, antiga: Int, nova: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, antiga: Int, nova: Int) {
+        if (antiga < 2) {
+            // O que se leu dos vídeos: abrir cada um de novo a cada partida demoraria
+            db.execSQL(
+                "CREATE TABLE videos(chave TEXT PRIMARY KEY, uri TEXT NOT NULL, titulo TEXT NOT NULL, artista TEXT, " +
+                    "duracao INTEGER NOT NULL, modificada INTEGER NOT NULL) WITHOUT ROWID",
+            )
+        }
+    }
 
     private inline fun <T> ler(sql: String, vararg args: String, linha: (Cursor) -> T): List<T> =
         readableDatabase.rawQuery(sql, args).use { c ->
@@ -144,6 +154,22 @@ class Banco(contexto: Context) : SQLiteOpenHelper(contexto, "furinar.db", null, 
 
     fun guardarAnos(anos: Map<String, Int>) = transacao {
         anos.forEach { (caminho, ano) -> execSQL("INSERT OR REPLACE INTO anos VALUES(?, ?)", arrayOf<Any>(caminho, ano)) }
+    }
+
+    /** Os vídeos da última leitura das pastas. */
+    fun videos(): List<Faixa> = ler("SELECT chave, uri, titulo, artista, duracao, modificada FROM videos") {
+        Faixa(
+            chave = it.getString(0), uri = Uri.parse(it.getString(1)), titulo = it.getString(2), artista = it.getString(3),
+            album = null, albumChave = it.getString(0), numero = 0, ano = 0, duracaoMs = it.getLong(4),
+            adicionada = it.getLong(5) / 1000, modificada = it.getLong(5), video = true,
+        )
+    }
+
+    fun guardarVideos(videos: List<Faixa>) = transacao {
+        delete("videos", null, null)
+        videos.forEach { v ->
+            execSQL("INSERT INTO videos VALUES(?, ?, ?, ?, ?, ?)", arrayOf<Any?>(v.chave, "${v.uri}", v.titulo, v.artista, v.duracaoMs, v.modificada))
+        }
     }
 
     /** Resposta guardada da internet: o texto (`null` = "não tem") e quando foi. */

@@ -42,8 +42,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-private class Achados(val artistas: List<Artista>, val albuns: List<Album>, val faixas: List<Faixa>) {
-    val nada get() = artistas.isEmpty() && albuns.isEmpty() && faixas.isEmpty()
+private class Achados(val artistas: List<Artista>, val albuns: List<Album>, val faixas: List<Faixa>, val videos: List<Faixa>) {
+    val nada get() = artistas.isEmpty() && albuns.isEmpty() && faixas.isEmpty() && videos.isEmpty()
 }
 
 @Composable
@@ -51,6 +51,7 @@ fun TelaBusca(nav: Navegador) {
     val app = lembrarApp()
     val b = app.biblioteca
     val faixas by b.faixas.collectAsStateWithLifecycle()
+    val videos by b.videos.collectAsStateWithLifecycle()
     val albuns by b.albuns.collectAsStateWithLifecycle()
     val artistas by b.artistas.collectAsStateWithLifecycle()
     val favoritas by b.favoritas.collectAsStateWithLifecycle()
@@ -58,7 +59,7 @@ fun TelaBusca(nav: Navegador) {
     val estado by app.tocador.estado.collectAsStateWithLifecycle()
     var texto by rememberSaveable { mutableStateOf("") }
     val foco = LocalFocusManager.current
-    val achados by produceState<Achados?>(null, texto, faixas, albuns, artistas) {
+    val achados by produceState<Achados?>(null, texto, faixas, videos, albuns, artistas) {
         val partes = normalizarBusca(texto).split(' ').filter { it.isNotEmpty() }
         if (partes.isEmpty()) {
             value = null
@@ -67,7 +68,7 @@ fun TelaBusca(nav: Navegador) {
         delay(80) // ainda digitando
         value = withContext(Dispatchers.Default) {
             fun serve(busca: String) = partes.all { it in busca }
-            Achados(artistas.filter { serve(it.busca) }.take(5), albuns.filter { serve(it.busca) }.take(8), faixas.orEmpty().filter { serve(it.busca) }.take(200))
+            Achados(artistas.filter { serve(it.busca) }.take(5), albuns.filter { serve(it.busca) }.take(8), faixas.orEmpty().filter { serve(it.busca) }.take(200), videos.orEmpty().filter { serve(it.busca) }.take(50))
         }
     }
 
@@ -94,12 +95,14 @@ fun TelaBusca(nav: Navegador) {
             items(a.albuns, key = { "b" + it.chave }) {
                 LinhaComCapa(it.faixas.first(), it.nome, it.artista ?: stringResource(R.string.varios_artistas)) { nav.abrir(Destino.DoAlbum(it.chave)) }
             }
-            if (a.faixas.isNotEmpty()) item { Titulo(R.string.musicas) }
-            itemsIndexed(a.faixas, key = { _, f -> f.chave }) { i, f ->
-                LinhaDeFaixa(
-                    f, atual = f.chave == estado.faixa?.chave, favorita = f.chave in favoritas, guardadas = guardadas,
-                    aoTocar = { foco.clearFocus(); app.tocador.tocar(a.faixas, i) }, aoMenu = { nav.folha = Folha.DaFaixa(f) },
-                )
+            for ((titulo, lista) in listOf(R.string.musicas to a.faixas, R.string.videos to a.videos)) {
+                if (lista.isNotEmpty()) item { Titulo(titulo) }
+                itemsIndexed(lista, key = { _, f -> f.chave }) { i, f ->
+                    LinhaDeFaixa(
+                        f, atual = f.chave == estado.faixa?.chave, favorita = f.chave in favoritas, guardadas = guardadas,
+                        aoTocar = { foco.clearFocus(); app.tocador.tocar(lista, i) }, aoMenu = { nav.folha = Folha.DaFaixa(f) },
+                    )
+                }
             }
         }
     }

@@ -5,6 +5,7 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -58,7 +59,7 @@ fun MiniPlayer(nav: Navegador, estado: Estado) {
             .padding(start = 20.dp, end = 12.dp, top = 10.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Miniatura(faixa, Modifier.size(48.dp))
+        Miniatura(faixa, Modifier.size(if (faixa.video) 84.dp else 48.dp, 48.dp))
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(faixa.titulo, fontFamily = Familjen, fontWeight = FontWeight.Bold, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -67,10 +68,13 @@ fun MiniPlayer(nav: Navegador, estado: Estado) {
                 color = cores.suave, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
-        Botao(
-            if (estado.tocando) Icones.pausar else Icones.tocar, stringResource(if (estado.tocando) R.string.pausar else R.string.tocar),
-            tamanho = 26.dp, aoTocar = tocador::alternar,
-        )
+        Box(contentAlignment = Alignment.Center) {
+            AnelDeEspera(estado.carregando, cores.acento)
+            Botao(
+                if (estado.tocando) Icones.pausar else Icones.tocar, stringResource(if (estado.tocando) R.string.pausar else R.string.tocar),
+                tamanho = 26.dp, aoTocar = tocador::alternar,
+            )
+        }
         Botao(Icones.proxima, stringResource(R.string.proxima), aoTocar = tocador::proxima)
     }
 }

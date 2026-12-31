@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -23,8 +25,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableLongState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -79,6 +84,17 @@ fun Botao(icone: ImageVector, texto: String, modifier: Modifier = Modifier, cor:
     IconButton(aoTocar, modifier.size(48.dp)) { Icon(icone, texto, Modifier.size(tamanho), tint = cor) }
 }
 
+/** Um anel em volta do botão de tocar quando o som demora a chegar. */
+@Composable
+fun BoxScope.AnelDeEspera(carregando: Boolean, cor: Color) {
+    var mostrar by remember { mutableStateOf(false) }
+    LaunchedEffect(carregando) {
+        if (carregando) delay(500)
+        mostrar = carregando
+    }
+    if (mostrar) CircularProgressIndicator(Modifier.matchParentSize(), color = cor, strokeWidth = 3.dp)
+}
+
 @Composable
 fun BotaoCheio(texto: String, icone: ImageVector? = null, modifier: Modifier = Modifier, forte: Boolean = true, aoTocar: () -> Unit) {
     val esquema = MaterialTheme.colorScheme
@@ -126,7 +142,7 @@ fun LinhaDeFaixa(
         if (numero != null) {
             Text(numero, Modifier.widthIn(min = 30.dp), color = suave, fontSize = 15.sp, style = Tabular)
         } else {
-            Miniatura(faixa, Modifier.size(50.dp))
+            Miniatura(faixa, Modifier.size(if (faixa.video) 88.dp else 50.dp, 50.dp))
             Spacer(Modifier.width(14.dp))
         }
         Column(Modifier.weight(1f)) {
@@ -149,7 +165,7 @@ fun LinhaDeFaixa(
             )
         }
         if (favorita) Icon(Icones.estrela, stringResource(R.string.favorita), Modifier.padding(start = 10.dp).size(17.dp), tint = Ouro)
-        Text(formatarTempo(faixa.duracaoMs / 1000), Modifier.padding(start = 12.dp), color = suave, fontSize = 13.5.sp, style = Tabular)
+        if (faixa.duracaoMs > 0) Text(formatarTempo(faixa.duracaoMs / 1000), Modifier.padding(start = 12.dp), color = suave, fontSize = 13.5.sp, style = Tabular)
         Botao(Icones.mais, stringResource(R.string.mais_opcoes_de, faixa.titulo), cor = suave, tamanho = 20.dp, aoTocar = aoMenu)
     }
 }

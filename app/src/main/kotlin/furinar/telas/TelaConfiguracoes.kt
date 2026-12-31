@@ -1,5 +1,6 @@
 package furinar.telas
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -55,17 +56,19 @@ fun TelaConfiguracoes(nav: Navegador) {
     val faixas by app.biblioteca.faixas.collectAsStateWithLifecycle()
     val conta by app.servidor.conta.collectAsStateWithLifecycle()
     val transicao by p.transicao.fluxo.collectAsStateWithLifecycle()
+    val pastasDeVideo by p.pastasDeVideo.fluxo.collectAsStateWithLifecycle()
+    val escolherVideos = lembrarEscolhaDeVideos()
     val pastas = remember(faixas, excluidas) { (faixas.orEmpty().filter { it.noCelular }.map { it.pasta } + excluidas).distinct().sorted() }
 
     fun soltarPasta() {
         val velha = p.pastaDeLetras.valor
-        if (velha.isNotEmpty()) runCatching { contexto.contentResolver.releasePersistableUriPermission(Uri.parse(velha), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         p.pastaDeLetras.valor = ""
+        if (velha.isNotEmpty() && velha !in p.pastasDeVideo.valor) soltarAcesso(contexto, velha)
     }
     val escolher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
             soltarPasta()
-            contexto.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            guardarAcesso(contexto, uri)
             p.pastaDeLetras.valor = uri.toString()
         }
     }
@@ -89,9 +92,21 @@ fun TelaConfiguracoes(nav: Navegador) {
                 Chave(R.string.letras_internet, R.string.letras_internet_texto, daInternet) { p.letrasDaInternet.valor = it }
                 LinhaDeMenu(
                     null, stringResource(R.string.usar_lrc),
-                    detalhe = if (pastaLrc.isEmpty()) stringResource(R.string.usar_lrc_texto) else Uri.parse(pastaLrc).lastPathSegment?.substringAfter(':')?.ifEmpty { "/" },
-                ) { escolher.launch(DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Music")) }
+                    detalhe = if (pastaLrc.isEmpty()) stringResource(R.string.usar_lrc_texto) else nomeDaPasta(pastaLrc),
+                ) { runCatching { escolher.launch(PASTA_MUSICA) } }
                 if (pastaLrc.isNotEmpty()) LinhaDeMenu(null, stringResource(R.string.parar_lrc), cor = MaterialTheme.colorScheme.primary) { soltarPasta() }
+                Secao(R.string.videos)
+                pastasDeVideo.sorted().forEach { pasta ->
+                    val nome = nomeDaPasta(pasta)
+                    Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(nome, Modifier.weight(1f))
+                        Botao(Icones.fechar, stringResource(R.string.tirar_pasta, nome), tamanho = 20.dp) {
+                            p.pastasDeVideo.valor -= pasta
+                            if (pasta != p.pastaDeLetras.valor) soltarAcesso(contexto, pasta)
+                        }
+                    }
+                }
+                LinhaDeMenu(null, stringResource(R.string.adicionar_pasta_video), cor = MaterialTheme.colorScheme.primary, aoTocar = escolherVideos)
                 if (pastas.isNotEmpty()) Secao(R.string.pastas)
             }
             items(pastas, key = { it }) { pasta ->
@@ -108,6 +123,19 @@ fun TelaConfiguracoes(nav: Navegador) {
             }
         }
     }
+}
+
+/** Onde o seletor de pastas do Android abre. */
+val PASTA_MUSICA: Uri = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Music")
+
+private fun nomeDaPasta(arvore: String) = Uri.parse(arvore).lastPathSegment?.substringAfter(':')?.ifEmpty { "/" } ?: "/"
+
+/** O acesso a uma pasta escolhida continua valendo depois de reiniciar o celular. */
+fun guardarAcesso(contexto: Context, pasta: Uri) =
+    contexto.contentResolver.takePersistableUriPermission(pasta, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+
+private fun soltarAcesso(contexto: Context, pasta: String) {
+    runCatching { contexto.contentResolver.releasePersistableUriPermission(Uri.parse(pasta), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
 }
 
 @Composable

@@ -7,11 +7,13 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.Util
+import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
@@ -111,6 +113,8 @@ class Tocador(
     private var gravacao: Job? = null
     private var segurando: Pair<String?, String?>? = null
     private var comVideo = false
+    /** Quantas vezes o decodificador de vídeo caiu nesta faixa. */
+    private var falhasDeImagem = 0
 
     init {
         escopo.launch { preferencias.nivelarVolume.fluxo.drop(1).collect { ajustarVolume() } }
@@ -236,8 +240,10 @@ class Tocador(
     fun mostrarVideo(sim: Boolean) {
         if (comVideo == sim) return
         comVideo = sim
-        player.semVideo(!sim)
+        player.semVideo(!comImagem)
     }
+
+    private val comImagem get() = comVideo && falhasDeImagem < 2
 
     private fun ExoPlayer.semVideo(sem: Boolean) {
         trackSelectionParameters = trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, sem).build()
@@ -487,7 +493,7 @@ class Tocador(
         _principal.value = novo
         novo.setAudioAttributes(MUSICA, true)
         novo.pauseAtEndOfMediaItems = false
-        novo.semVideo(!comVideo)
+        novo.semVideo(!comImagem)
         mudouDeFaixa()
         novo.play()
         arrumar()
@@ -526,6 +532,11 @@ class Tocador(
 
     private fun mudouDeFaixa() {
         ultima = fila.getOrNull(pos)?.let { "${it.chave}" }
+        Insistencia.noMeio = player.isPlaying
+        if (falhasDeImagem > 0) {
+            falhasDeImagem = 0
+            player.semVideo(!comImagem)
+        }
         ouvidoMs = 0
         contada = false
         inicioMs = 0
@@ -554,7 +565,8 @@ class Tocador(
             posicao = pos,
             sono = sono,
             etiquetas = etiquetas,
-            proporcao = player.videoSize.proporcao,
+            proporcao = if (faixa?.video == true) player.videoSize.proporcao else 0f,
+            semImagem = falhasDeImagem > 1 || player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }.let { v -> v.isNotEmpty() && v.none { it.isSupported } },
         )
     }
 
@@ -589,6 +601,7 @@ class Tocador(
         override fun onIsPlayingChanged(tocando: Boolean) {
             if (fora) return
             ligarRelogio()
+            if (tocando) Insistencia.noMeio = true
             if (tocando) comecou() else guardarPosicao()
         }
 
@@ -608,6 +621,12 @@ class Tocador(
         override fun onPlayerError(erro: PlaybackException) {
             // Ao retomar em pausa, espera o usuário mandar tocar para reclamar
             if (fora || !player.playWhenReady) return
+            if (erro is ExoPlaybackException && MimeTypes.isVideo(erro.rendererFormat?.sampleMimeType)) {
+                // Só a imagem caiu: retoma dali e, se cair de novo, segue só com o som
+                falhasDeImagem++
+                if (falhasDeImagem == 2) player.semVideo(true)
+                if (falhasDeImagem <= 2) return player.prepare()
+            }
             segurando = null
             val doServidor = generateSequence<Throwable>(erro) { it.cause }.firstNotNullOfOrNull { it as? ErroServidor }
             if (doServidor != null && !doServidor.soDestaFaixa) {
@@ -632,15 +651,21 @@ class Tocador(
 /** A faixa sumiu, ou o servidor não a entrega; as outras podem tocar. */
 private val ErroServidor.soDestaFaixa get() = tipo == ErroServidor.Tipo.NAO_ENCONTRADO || tipo == ErroServidor.Tipo.RECUSA
 
-/** Uma queda curta da rede não para a música: tenta por uns 30 s. O que não tem jeito falha logo. */
+/**
+ * Uma queda curta da rede não para a música: tenta por uns 30 s. Se ela nem
+ * começou, desiste em uns 6 s, porque há alguém esperando. O que não tem jeito falha logo.
+ */
 private object Insistencia : DefaultLoadErrorHandlingPolicy() {
+    @Volatile
+    var noMeio = false
+
     override fun getMinimumLoadableRetryCount(tipo: Int) = 8
 
     override fun getRetryDelayMsFor(info: LoadErrorInfo): Long {
         val doServidor = generateSequence<Throwable>(info.exception) { it.cause }.firstNotNullOfOrNull { it as? ErroServidor }
         return when {
             doServidor == null -> if (info.errorCount > 3) C.TIME_UNSET else super.getRetryDelayMsFor(info)
-            doServidor.passageiro -> minOf(info.errorCount * 1_000L, 5_000L)
+            doServidor.passageiro -> if (!noMeio && info.errorCount > 3) C.TIME_UNSET else minOf(info.errorCount * 1_000L, 5_000L)
             else -> C.TIME_UNSET
         }
     }

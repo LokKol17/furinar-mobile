@@ -57,6 +57,7 @@ object Icones {
     val filtro by traco("M4,6h16M7,12h10M10,18h4")
     val video by traco("M4.500,5.500h15a1.500,1.500 0 0,1 1.500,1.500v10a1.500,1.500 0 0,1 -1.500,1.500h-15a1.500,1.500 0 0,1 -1.500,-1.500v-10a1.500,1.500 0 0,1 1.500,-1.500Z", "M10,9v6L15,12Z")
     val telaCheia by traco("M4,9V4h5M20,9V4h-5M4,15v5h5M20,15v5h-5")
+    val telaNormal by traco("M9,4v5H4M15,4v5h5M9,20v-5H4M15,20v-5h5")
     val estrelaVazia by traco(ESTRELA)
     val estrela by cheio(ESTRELA)
     val tocar by cheio("M7,4.2v15.6c0,.9 1,1.5 1.8,1L21,13c.7,-.5 .7,-1.5 0,-2L8.8,3.2c-.8,-.5 -1.8,.1 -1.8,1Z")

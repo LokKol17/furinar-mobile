@@ -30,6 +30,11 @@ class Preferencias(contexto: Context) {
     val pastasExcluidas = Preferencia(sp.getStringSet("pastas_excluidas", null)?.toSet() ?: emptySet()) { novo ->
         sp.edit { putStringSet("pastas_excluidas", novo) }
     }
+    /** Pastas escolhidas para os vídeos (árvores do seletor de documentos). */
+    val pastasDeVideo = Preferencia(sp.getStringSet("pastas_de_video", null)?.toSet() ?: emptySet()) { novo ->
+        sp.edit { putStringSet("pastas_de_video", novo) }
+    }
+    val letraNoVideo = logica("letra_no_video", true)
     val ordemMusicas = texto("ordem_musicas", "")
     val ordemAlbuns = texto("ordem_albuns", "")
     val ordemArtistas = texto("ordem_artistas", "")

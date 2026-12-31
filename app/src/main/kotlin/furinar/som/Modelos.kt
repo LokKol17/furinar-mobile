@@ -40,4 +40,6 @@ data class Estado(
     val etiquetas: Etiquetas? = null,
     /** Largura ÷ altura do vídeo, ou 0 se não há um. */
     val proporcao: Float = 0f,
+    /** É um vídeo, mas o celular não sabe decodificar a imagem dele: fica só o som. */
+    val semImagem: Boolean = false,
 )

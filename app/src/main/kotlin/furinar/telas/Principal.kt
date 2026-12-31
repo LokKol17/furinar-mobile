@@ -93,6 +93,7 @@ private fun Raiz(nav: Navegador) {
         nav.permitido = contexto.podeLerMusicas()
         app.servidor.sincronizar(forcar = false)
         ServicoDownloads.comecar(app)
+        app.escopo.launch { app.biblioteca.atualizarVideos(forcar = false) }
         onPauseOrDispose { }
     }
     LaunchedEffect(nav.permitido, conta != null) {
@@ -155,6 +156,7 @@ private fun Conteudo(nav: Navegador) {
                 }
                 Destino.Configuracoes -> TelaConfiguracoes(nav)
                 Destino.Servidor -> TelaServidor(nav)
+                Destino.Videos -> TelaVideos(nav)
                 Destino.Permissao -> PrimeiraVez(nav)
                 else -> TelaGrupo(nav, destino)
             }

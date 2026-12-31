@@ -65,6 +65,8 @@ class Letras(
             }
         }
         if (!preferencias.letrasDaInternet.valor) return Resposta.NaoTem
+        // Só pelo título viria a letra de outra música
+        if (faixa.artista == null && faixa.duracaoMs <= 0) return Resposta.NaoTem
         if (guardada != null && System.currentTimeMillis() - guardada.second < validadeDoNaoTem) return Resposta.NaoTem
 
         val texto = try {
@@ -82,16 +84,22 @@ class Letras(
      * sai do caminho, sem precisar listar a pasta.
      */
     private fun arquivoAoLado(faixa: Faixa): String? {
+        // Um vídeo já vem de uma pasta escolhida
+        if (faixa.video) return runCatching {
+            lerTexto(DocumentsContract.buildDocumentUriUsingTree(faixa.uri, "${DocumentsContract.getDocumentId(faixa.uri).substringBeforeLast('.')}.lrc"))
+        }.getOrNull()
         val pasta = preferencias.pastaDeLetras.valor.ifEmpty { return null }
-        if (!faixa.noCelular || faixa.video) return null
+        if (!faixa.noCelular) return null
         return runCatching {
             val partes = faixa.chave.removePrefix("/storage/").split('/', limit = if ("/emulated/" in faixa.chave) 3 else 2)
             val volume = if (partes[0] == "emulated") "primary" else partes[0]
             val documento = "$volume:${partes.last().substringBeforeLast('.')}.lrc"
-            val uri = DocumentsContract.buildDocumentUriUsingTree(Uri.parse(pasta), documento)
-            contexto.contentResolver.openInputStream(uri)?.use { decodificar(it.readNBytesAte(TAMANHO_MAXIMO)) }
+            lerTexto(DocumentsContract.buildDocumentUriUsingTree(Uri.parse(pasta), documento))
         }.getOrNull()
     }
+
+    private fun lerTexto(uri: Uri): String? =
+        contexto.contentResolver.openInputStream(uri)?.use { decodificar(it.readNBytesAte(TAMANHO_MAXIMO)) }
 
     private fun noLrclib(f: Faixa): String? {
         val segundos = Math.round(f.duracaoMs / 1000.0).toInt()

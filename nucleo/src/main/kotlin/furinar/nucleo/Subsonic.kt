@@ -401,8 +401,9 @@ private fun faixa(f: JSONObject): FaixaRemota? {
     return FaixaRemota(
         id = id,
         titulo = f.texto("title") ?: id,
-        artista = f.texto("artist"),
-        album = f.texto("album"),
+        // O Navidrome dá nome ao que não tem etiqueta
+        artista = f.texto("artist")?.takeUnless { it == "[Unknown Artist]" },
+        album = f.texto("album")?.takeUnless { it == "[Unknown Album]" },
         albumId = f.texto("albumId"),
         numero = f.optInt("discNumber").coerceIn(0, 999) * 1000 + f.optInt("track").coerceIn(0, 999),
         ano = f.optInt("year").coerceAtLeast(0),

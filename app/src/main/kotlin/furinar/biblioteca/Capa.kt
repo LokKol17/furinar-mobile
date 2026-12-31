@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
+import android.provider.MediaStore
 import android.util.Size
 import furinar.app
 import furinar.nucleo.md5
@@ -24,8 +25,10 @@ private const val LIMITE_DAS_CAPAS = 150L * 1024 * 1024
  */
 fun lerCapa(contexto: Context, uri: Uri, lado: Int, grande: Boolean): Bitmap? = when {
     uri.scheme == ESQUEMA -> doServidor(contexto, uri, lado, grande)
-    grande -> embutida(contexto, uri, lado) ?: miniatura(contexto, uri, lado)
-    else -> miniatura(contexto, uri, lado) ?: embutida(contexto, uri, lado)
+    // Um vídeo: a imagem que ele traz ou, na falta dela, um quadro dele
+    uri.authority != MediaStore.AUTHORITY -> embutida(lado) { setDataSource(contexto, uri) } ?: quadro(contexto, uri, lado)
+    grande -> embutida(lado) { setDataSource(contexto, uri) } ?: miniatura(contexto, uri, lado)
+    else -> miniatura(contexto, uri, lado) ?: embutida(lado) { setDataSource(contexto, uri) }
 }
 
 private fun miniatura(contexto: Context, uri: Uri, lado: Int): Bitmap? {
@@ -33,16 +36,25 @@ private fun miniatura(contexto: Context, uri: Uri, lado: Int): Bitmap? {
     return runCatching { contexto.contentResolver.loadThumbnail(uri, Size(lado, lado), null) }.getOrNull()
 }
 
-private fun embutida(contexto: Context, uri: Uri, lado: Int): Bitmap? = runCatching {
+private fun <T> lendoDe(abrir: MediaMetadataRetriever.() -> Unit, bloco: MediaMetadataRetriever.() -> T?): T? = runCatching {
     val leitor = MediaMetadataRetriever()
-    val bytes = try {
-        leitor.setDataSource(contexto, uri)
-        leitor.embeddedPicture
+    try {
+        leitor.abrir()
+        leitor.bloco()
     } finally {
         leitor.release()
-    } ?: return null
-    abrirImagem(bytes, lado)
+    }
 }.getOrNull()
+
+private fun embutida(lado: Int, abrir: MediaMetadataRetriever.() -> Unit): Bitmap? =
+    lendoDe(abrir) { embeddedPicture }?.let { bytes -> runCatching { abrirImagem(bytes, lado) }.getOrNull() }
+
+/** Longe do começo, que costuma ser uma tela preta. */
+private fun quadro(contexto: Context, uri: Uri, lado: Int): Bitmap? = lendoDe({ setDataSource(contexto, uri) }) {
+    val us = (extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0) * 1000 / 5
+    if (Build.VERSION.SDK_INT >= 27) getScaledFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, lado, lado)
+    else getFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+}
 
 private fun abrirImagem(bytes: ByteArray, lado: Int): Bitmap? {
     val medida = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -66,8 +78,12 @@ private fun doServidor(contexto: Context, uri: Uri, lado: Int, grande: Boolean):
             if (!contexto.app.rede.ligada.value) return@runCatching null
             contexto.app.servidor.cliente()?.capa(id, tamanho)
         }.getOrNull()
-        // Sem rede, a pequena serve no lugar da grande
-        if (chegou == null) return if (grande) arquivo(CAPA_PEQUENA).takeIf { it.exists() }?.let { abrirImagem(it.readBytes(), lado) } else null
+        // Sem rede: a que está dentro da música guardada, ou a pequena no lugar da grande
+        if (chegou == null) {
+            val musica = uri.lastPathSegment?.let(contexto.app.armazem::completo)
+            return musica?.let { embutida(lado) { setDataSource(it.path) } }
+                ?: arquivo(if (grande) CAPA_PEQUENA else CAPA_GRANDE).takeIf { it.exists() }?.let { abrirImagem(it.readBytes(), lado) }
+        }
         // Pronta de uma vez: outra leitura ao mesmo tempo nunca vê metade
         val parte = File.createTempFile("capa", null, pasta)
         parte.writeBytes(chegou)
