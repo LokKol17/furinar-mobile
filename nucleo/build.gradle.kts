@@ -6,6 +6,11 @@ java {
     targetCompatibility = JavaVersion.VERSION_17
 }
 
-dependencies { testImplementation(kotlin("test")) }
+dependencies {
+    // O Android já traz o org.json; aqui ele serve para compilar e testar
+    compileOnly(libs.org.json)
+    testImplementation(libs.org.json)
+    testImplementation(kotlin("test"))
+}
 
 tasks.test { useJUnitPlatform() }
