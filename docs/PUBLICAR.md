@@ -26,6 +26,8 @@ gh secret set FURINAR_CHAVE_SENHA
 
 O `release.yml` roda os testes, assina o APK e publica `furinar-android.apk` com o `SHA256SUMS`.
 
+Para testar o build sem publicar, rode o mesmo workflow à mão: Actions, Release, Run workflow. O APK fica anexado à execução por 14 dias. Enquanto os segredos da chave não existem, sai uma prévia assinada com uma chave de testes diferente a cada vez, que não instala por cima de outra.
+
 ## Na própria máquina
 
 ```sh
