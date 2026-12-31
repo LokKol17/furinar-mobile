@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Furinar Android, mockups</title>
+<style>
+@font-face{font-family:Familjen;src:url(fontes/Familjen.ttf);font-weight:400 700}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#e4e9ef;font-family:'Noto Sans','Noto Sans CJK JP',sans-serif;color:#0e1c30;width:max-content}
+.quadro{display:flex;gap:44px;padding:44px 48px 40px;align-items:flex-start}
+.peca{display:flex;flex-direction:column;gap:18px}
+.peca>p{font-size:17px;line-height:1.4;max-width:412px;color:#33455c}
+.peca>p b{color:#0e1c30;display:block;font-family:Familjen;font-size:22px}
+.tel{--c1:min(var(--c),.15);
+  --alto:oklch(.33 calc(var(--c1)*.62) var(--h));--fundo:oklch(.2 calc(var(--c1)*.36) var(--h));
+  --agua:oklch(.235 calc(var(--c1)*.46) var(--h));--fundoagua:oklch(.14 calc(var(--c1)*.26) var(--h));
+  --chapa:oklch(.29 calc(var(--c1)*.42) var(--h));
+  --acento:oklch(.75 min(var(--c),.155) var(--h));--sobre:oklch(.2 calc(var(--c1)*.4) var(--h));
+  --texto:oklch(.975 .008 var(--h));--suave:oklch(.975 .012 var(--h)/.66);--fraco:oklch(.975 .012 var(--h)/.36);
+  --ouro:#e2b85f;
+  width:412px;height:892px;position:relative;overflow:hidden;border-radius:38px;background:var(--fundo);color:var(--texto);
+  box-shadow:0 0 0 7px #0c1016,0 22px 44px -14px #0e1c3066}
+.deitado{width:892px;height:412px}
+.abs{position:absolute}
+.status{position:absolute;inset:0 0 auto;height:38px;padding:12px 26px 0;display:flex;justify-content:space-between;font-size:14px;font-weight:600;z-index:9}
+.status svg{width:17px;height:17px;margin-left:5px;vertical-align:-3px}
+.gesto{position:absolute;bottom:9px;left:50%;width:128px;height:4px;margin-left:-64px;border-radius:9px;background:var(--texto);opacity:.75;z-index:9}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}
+svg.cheio{fill:currentColor;stroke:none}
+.barra{position:absolute;top:42px;left:0;right:0;height:46px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;z-index:5}
+.barra span{font-size:14px;color:var(--suave)}
+.palco{position:absolute;inset:0 0 auto;height:520px;overflow:hidden;background:var(--alto)}
+.nevoa{position:absolute;inset:-60px;background-size:cover;background-position:center;filter:blur(46px) saturate(1.15)}
+.veu{position:absolute;inset:0}
+.titulo{font-family:Familjen;font-weight:700;font-size:29px;line-height:1.12;letter-spacing:-.01em}
+.art{font-size:16px;color:var(--suave);margin-top:5px}
+.tempos{position:absolute;left:24px;right:24px;display:flex;justify-content:space-between;font-size:13px;color:var(--suave);font-variant-numeric:tabular-nums}
+.ctl{position:absolute;left:24px;right:24px;display:flex;align-items:center;justify-content:space-between}
+.ctl .i{width:27px;height:27px}
+.play{width:76px;height:76px;border-radius:50%;background:var(--acento);color:var(--sobre);display:grid;place-items:center}
+.play .i{width:32px;height:32px}
+.pe{position:absolute;left:24px;right:24px;bottom:34px;display:flex;justify-content:space-between;color:var(--suave)}
+.pe div{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12px;width:62px}
+.pe .on{color:var(--acento)}
+.letra{position:absolute;left:24px;right:24px;font-family:Familjen;font-weight:700;letter-spacing:-.012em}
+.rola{height:392px;overflow:hidden;-webkit-mask-image:linear-gradient(transparent,#000 13%,#000 74%,transparent 97%)}
+.rola.curta{height:362px}
+.capa{-webkit-mask-image:linear-gradient(transparent,#000 9%)}
+.letra p{color:var(--fraco)}
+.letra p.ja{opacity:.75}
+.letra p.agora{background:linear-gradient(90deg,var(--texto) var(--k),oklch(.975 .012 var(--h)/.42) calc(var(--k) + 4%));-webkit-background-clip:text;background-clip:text;color:transparent}
+/* biblioteca */
+.topo{position:absolute;top:44px;left:20px;right:20px;height:52px;display:flex;align-items:center;justify-content:space-between}
+.topo h1{font-family:Familjen;font-size:32px;font-weight:700;letter-spacing:-.015em}
+.topo div{display:flex;gap:20px}
+.guias{position:absolute;top:104px;left:20px;white-space:nowrap;display:flex;gap:22px;font-size:16px;color:var(--suave)}
+.guias b{color:var(--texto);font-weight:600;border-bottom:3px solid var(--acento);padding-bottom:7px}
+.fontes{position:absolute;left:20px;right:20px;display:flex;gap:8px;font-size:14px;align-items:center}
+.fontes span{padding:7px 14px;border-radius:99px;background:var(--chapa);color:var(--suave)}
+.fontes span.on{background:var(--acento);color:var(--sobre);font-weight:600}
+.lista{position:absolute;left:0;right:0}
+.linha{display:flex;align-items:center;gap:14px;height:66px;padding:0 16px 0 20px}
+.linha img{width:50px;height:50px;border-radius:7px}
+.linha .t{flex:1;min-width:0}
+.linha .t b{display:block;font-size:16px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.linha .t span{display:flex;align-items:center;gap:6px;font-size:13.5px;color:var(--suave);margin-top:2px;white-space:nowrap}
+.linha .t span svg{width:14px;height:14px}
+.linha .d{font-size:13.5px;color:var(--suave);font-variant-numeric:tabular-nums}
+.linha.on{background:oklch(.82 .1 var(--h)/.13)} .linha.on b{color:var(--acento);font-weight:600}
+.linha .mais{width:20px;height:20px;color:var(--suave)}
+.estrela{width:17px;height:17px;color:var(--ouro)}
+.mini{position:absolute;left:0;right:0;bottom:82px;height:78px}
+.mini .c{position:absolute;inset:12px 20px 0;display:flex;align-items:center;gap:14px}
+.mini img{width:48px;height:48px;border-radius:7px}
+.mini b{font-family:Familjen;font-size:18px;display:block}
+.mini span{font-size:13.5px;color:var(--suave)}
+.nav{position:absolute;left:0;right:0;bottom:0;height:83px;background:var(--fundoagua);display:flex;justify-content:space-around;padding:12px 26px 0;font-size:12.5px;color:var(--suave)}
+.nav div{display:flex;flex-direction:column;align-items:center;gap:4px;width:84px}
+.nav .on{color:var(--acento);font-weight:600}
+h2{font-family:Familjen;font-size:21px;font-weight:700}
+.grade{position:absolute;left:20px;right:20px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 16px}
+.grade img{width:100%;aspect-ratio:1;border-radius:10px;display:block}
+.grade b{display:block;font-size:15px;font-weight:600;margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.grade span{font-size:13px;color:var(--suave)}
+.fila{position:absolute;left:20px;display:flex;gap:14px}
+.fila div{width:132px}.fila img{width:132px;height:132px;border-radius:10px;display:block}
+.fila b{display:block;font-size:14px;font-weight:600;margin-top:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fila span{font-size:12.5px;color:var(--suave)}
+.atalhos{position:absolute;left:20px;right:20px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.atalhos div{height:56px;border-radius:12px;background:var(--chapa);display:flex;align-items:center;gap:12px;padding:0 14px;font-size:15px;font-weight:500}
+.atalhos svg{color:var(--acento);width:22px;height:22px}
+</style></head><body><div class="quadro" id="q"></div>
+<script>
+const COR={mar:[.144,239.7],neon:[.2566,306.7],folhas:[.1405,153],cartao:[.1524,254.7],aurora:[.1306,236.8],sol:[.1074,74.5],jazz:[.2054,5.6]};
+const I={
+ desce:'<path d="m6 9 6 6 6-6"/>',mais:'<path d="M12 5h.01M12 12h.01M12 19h.01" stroke-width="3"/>',
+ ale:'<path d="M3 6h3.5c5 0 6 12 11 12H21M3 18h3.5c1.6 0 2.8-1.2 3.8-2.8M13.7 8.8C14.7 7.2 15.9 6 17.5 6H21M18.5 3.5 21 6l-2.5 2.5M18.5 15.500 21 18l-2.500 2.5"/>',
+ rep:'<path d="m17 2.500 3 3-3 3M4 11.500V9.500a4 4 0 0 1 4-4h12M7 21.500l-3-3 3-3M20 12.500v2a4 4 0 0 1-4 4H4"/>',
+ lua:'<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/>',
+ letra:'<path d="M4 6h16M4 11h11M4 16h16M4 21h8"/>',filaI:'<path d="M4 6h16M4 11.500h9M4 17h7M17 11v8.500M17 11l3.500 1.500"/><circle cx="15" cy="19" r="2"/>',
+ saida:'<path d="M4 13a8 8 0 0 1 16 0M4 13v4.500A1.500 1.500 0 0 0 5.500 19H7v-6H4ZM20 13v4.500a1.500 1.500 0 0 1-1.500 1.500H17v-6h3Z"/>',
+ casa:'<path d="m4 10.500 8-6.500 8 6.500V20h-5.500v-5.500h-5V20H4Z"/>',bib:'<path d="M5 4v16M10 4v16M14.500 4.700l4.700 15"/>',
+ busca:'<circle cx="11" cy="11" r="6.500"/><path d="m20 20-4.300-4.300"/>',eng:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+ ord:'<path d="M4 7h14M4 12h9M4 17h5"/>',nuvem:'<path d="M7 18.500a4.500 4.500 0 0 1-.4-9A6 6 0 0 1 18 11a3.800 3.800 0 0 1-.5 7.500Z"/>',
+ baix:'<circle cx="12" cy="12" r="9"/><path d="M12 7.500v8M8.500 12.500 12 16l3.500-3.500"/>',cel:'<rect x="7" y="2.500" width="10" height="19" rx="2.500"/><path d="M11 18.500h2"/>',
+ filme:'<rect x="3" y="5" width="18" height="14" rx="2.500"/><path d="m10.500 9.500 4.500 2.500-4.500 2.500Z"/>',cheia:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+ reduz:'<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>',raio:'<path d="M12 3v18M7 7v10M17 7v10M2.500 10v4M21.500 10v4"/>'};
+const i=(n,k='')=>`<svg class="i ${k}" viewBox="0 0 24 24">${I[n]}</svg>`;
+const S={play:'<path d="M7 4.200v15.600c0 .9 1 1.500 1.800 1L21 13c.7-.5.7-1.500 0-2L8.800 3.200c-.8-.5-1.800.1-1.800 1Z"/>',pausa:'<rect x="5.500" y="4" width="4.600" height="16" rx="1.500"/><rect x="13.900" y="4" width="4.600" height="16" rx="1.500"/>',
+ ant:'<rect x="4" y="5" width="2.600" height="14" rx="1.200"/><path d="M20 6.200v11.600c0 .9-1 1.400-1.700.9L9.900 13a1.200 1.200 0 0 1 0-2l8.400-5.700c.7-.5 1.700 0 1.700.9Z"/>',
+ pro:'<rect x="17.400" y="5" width="2.600" height="14" rx="1.200"/><path d="M4 6.200v11.600c0 .9 1 1.400 1.700.9l8.400-5.700a1.200 1.200 0 0 0 0-2L5.700 5.300C5 4.800 4 5.300 4 6.200Z"/>',
+ est:'<path d="m12 2.800 2.800 5.900 6.400.8-4.700 4.500 1.200 6.400L12 17.300l-5.700 3.100 1.200-6.400L2.800 9.500l6.400-.8Z"/>'};
+const s=(n,k='')=>`<svg class="i cheio ${k}" viewBox="0 0 24 24">${S[n]}</svg>`;
+const est=c=>`--c:${COR[c][0]};--h:${COR[c][1]}`;
+const status=`<div class="status"><span>2:00</span><span><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 20 2 8.500a15 15 0 0 1 20 0Z"/></svg><svg viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="3" width="10" height="18" rx="2.500"/></svg></span></div>`;
+// A linha d'água: agitada no que já tocou, calma no que falta.
+function onda(w,y,p,amp,per){let d='';const px=w*p;for(let x=0;x<=w;x+=2){const t=Math.max(0,Math.min(1,(px-x)/46));const a=amp*t*t*(3-2*t);
+  d+=(x?'L':'M')+x+','+(y-a*(Math.sin(x/per*6.283)+.35*Math.sin(x/per*6.283*2.1+1))).toFixed(2)}return d}
+// Volume da música ao longo do tempo (0..1): intro, verso, refrão, verso, refrão, final
+const PARTES=[[0,.12],[.07,.2],[.1,.42],[.27,.5],[.3,.9],[.44,.95],[.47,.38],[.6,.5],[.64,.3],[.68,.97],[.86,1],[.9,.45],[1,.05]];
+function volume(u){let k=0;while(k<PARTES.length-2&&u>PARTES[k+1][0])k++;const [a,x]=PARTES[k],[b,y]=PARTES[k+1];const m=x+(y-x)*Math.max(0,Math.min(1,(u-a)/(b-a)));
+ return Math.max(.03,m*(.8+.13*Math.sin(u*173)+.1*Math.sin(u*97+2)+.07*Math.sin(u*311+1)))}
+const suave=u=>{let a=0,b=0;for(let k=-12;k<=12;k++){const g=Math.exp(-((k/6)**2));a+=g*volume(Math.max(0,Math.min(1,u+k*.0032)));b+=g}return (a/b)*(1+.16*Math.sin(u*88))};
+function mare(w,y,alt){let d='';for(let x=0;x<=w;x+=1.5)d+=(x?'L':'M')+x+','+(y-alt*suave(x/w)).toFixed(2);return d}
+function aoVivo(w,y,p,alt){let d='';const px=w*p;for(let x=0;x<=w;x+=1.5){const e=Math.exp(-(((x-px)/64)**2));d+=(x?'L':'M')+x+','+(y-alt*e*(.55+.45*Math.sin((x-px)/9.5+1.57))).toFixed(2)}return d}
+let n=0;
+function agua({w=412,h,y,p,capa,amp=6,per=62,gota=true,refl=true,forma='onda'}){const id='a'+(++n),px=w*p,alt=amp>5?40:9;const l=forma=='mare'?mare(w,y,alt):forma=='vivo'?aoVivo(w,y,p,alt*.8):forma=='barras'?`M0,${y}L${w},${y}`:onda(w,y,p,amp,per);
+ const gy=forma=='mare'?y:forma=='vivo'?y-alt*.8:y;let bs='';if(forma=='barras')for(let x=5;x<w-3;x+=6.7){const a=Math.max(2,alt*volume(x/w)),v=x<px;bs+=`<rect x="${x-2}" y="${y-a}" width="4" height="${a}" rx="2" fill="var(--${v?'acento':'texto'})" opacity="${v?1:.42}"/><rect x="${x-2}" y="${y+3}" width="4" height="${a*.38}" rx="2" fill="var(--${v?'acento':'texto'})" opacity="${v?.36:.13}"/>`}
+ return `<svg class="abs" style="left:0;top:0;width:${w}px;height:${h}px" viewBox="0 0 ${w} ${h}"><defs>
+ <linearGradient id="${id}g" x1="0" x2="0" y1="${y}" y2="${h}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="var(--agua)"/><stop offset=".62" stop-color="var(--fundoagua)"/></linearGradient>
+ <linearGradient id="${id}m" x1="0" x2="0" y1="${y}" y2="${y+230}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".62"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+ <mask id="${id}k"><rect y="${y-12}" width="${w}" height="260" fill="url(#${id}m)"/></mask><clipPath id="${id}c"><path d="${l}L${w},${h}L0,${h}Z"/></clipPath>
+ <filter id="${id}f" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="turbulence" baseFrequency=".006 .07" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="26" xChannelSelector="R"/><feGaussianBlur stdDeviation="2.6"/></filter>
+ <clipPath id="${id}t"><rect width="${px}" height="${h}"/></clipPath></defs>
+ <path d="${l}L${w},${h}L0,${h}Z" fill="url(#${id}g)"/>
+ ${refl?`<g clip-path="url(#${id}c)"><g mask="url(#${id}k)"><image href="capas/${capa}.png" x="-24" y="${-(y+w+12)}" width="${w+48}" height="${w+24}" preserveAspectRatio="none" transform="scale(1,-1)" filter="url(#${id}f)" opacity=".6"/></g></g>`:''}
+ <path d="${l}" fill="none" stroke="var(--texto)" stroke-opacity=".34" stroke-width="2"/>
+ <path d="${l}" fill="none" stroke="var(--acento)" stroke-width="3.600" stroke-linecap="round" clip-path="url(#${id}t)"/>
+ ${forma=='mare'?`<path d="${l}L${w},${y+1}L0,${y+1}Z" fill="var(--acento)" opacity=".5" clip-path="url(#${id}t)"/><path d="M0,${y+1}H${w}" stroke="var(--texto)" stroke-opacity=".22"/>`:''}${bs}${gota?`<path transform="translate(${px},${gy+1})" d="M0,-19C5,-10 9.500,-5 9.500,1.500a9.500,9.500 0 0 1-19,0C-9.500,-5 -5,-10 0,-19Z" fill="var(--texto)"/>`:''}</svg>`}
+function letraMoon(top,tam,k='62%'){return `<div class="letra rola" style="top:${top}px;font-size:${tam}px;line-height:1.16;--k:${k}">${
+ [['ja','I count the waves and every one is you'],['ja','A silver ribbon pulled across the bay'],['agora','And all the words I saved'],['','Moonlit tide, carry me slow'],['','Over the places I used to know'],['','Moonlit tide, don’t let me go']].map(([c,t])=>`<p class="${c}" style="margin-bottom:${tam*.55}px">${t}</p>`).join('')}</div>`}
+const letraBoat=(top,tam)=>`<div class="letra rola" style="top:${top}px;font-size:${tam}px;line-height:1.16;--k:44%">${[['ja','Neon on the water, ticket in my hand'],['ja','The city hums a song I understand'],['agora','One more light, and then'],['','I’ll meet you there, on the last boat home'],['','Count the bridges, count them slow']].map(([c,t])=>`<p class="${c}" style="margin-bottom:${tam*.55}px">${t}</p>`).join('')}</div>`;
+const controles=(b)=>`<div class="ctl" style="bottom:${b}px">${i('ale')}${s('ant')}<div class="play">${s('pausa')}</div>${s('pro')}${i('rep')}</div>`;
+const pe=(on)=>`<div class="pe">${[['letra','Letra'],['filaI','Fila'],['lua','Dormir'],['saida','Saída']].map(([a,t])=>`<div class="${t==on?'on':''}">${i(a)}${t}</div>`).join('')}</div>`;
+// Player A: palco e água
+function palcoA(c,o){const Y=500;return `<div class="tel" style="${est(c)}">
+ <div class="palco"><div class="nevoa" style="background-image:url(capas/${c}.png)"></div><div class="veu" style="background:linear-gradient(var(--alto),transparent 34%);opacity:.7"></div>
+ ${o.letra?`<div class="veu" style="background:var(--fundo);opacity:.74"></div>`:`<img class="abs capa" src="capas/${c}.png" style="top:92px;left:0;width:412px;height:412px">`}</div>
+ ${o.letra||''}${o.letra?`<div class="abs" style="top:92px;left:0;right:0;height:54px;background:linear-gradient(color-mix(in oklch,var(--fundo) 60%,var(--alto)),transparent);opacity:.0"></div>`:''}
+ ${status}<div class="barra">${i('desce')}<span>${o.de}</span>${i('mais')}</div>
+ ${agua({h:892,y:Y,p:o.p,capa:c,forma:o.forma||'onda'})}
+ <div class="tempos" style="top:${Y+20}px"><span>${o.t[0]}</span><span>${o.t[1]}</span></div>
+ <div class="abs" style="left:24px;right:24px;top:${Y+58}px;display:flex;align-items:center;justify-content:space-between"><div><div class="titulo">${o.titulo}</div><div class="art">${o.art}</div></div>${o.fav?s('est','" style="width:28px;height:28px;color:var(--ouro)'):`<svg class="i" style="width:28px;height:28px" viewBox="0 0 24 24">${S.est}</svg>`}</div>
+ ${controles(128)}${pe(o.letra?'Letra':'')}<div class="gesto"></div></div>`}
+// Player B: clássico
+function classicoB(c,o){return `<div class="tel" style="${est(c)};background:linear-gradient(var(--alto),var(--fundo) 60%,var(--fundoagua))">
+ ${status}<div class="barra">${i('desce')}<span>${o.de}</span>${i('mais')}</div>
+ <img class="abs" src="capas/${c}.png" style="top:108px;left:28px;width:356px;height:356px;border-radius:18px">
+ <div class="abs" style="left:28px;right:28px;top:500px;display:flex;align-items:center;justify-content:space-between"><div><div class="titulo">${o.titulo}</div><div class="art">${o.art}</div></div>${s('est','" style="width:28px;height:28px;color:var(--ouro)')}</div>
+ <div class="abs" style="left:28px;right:28px;top:602px;height:5px;border-radius:9px;background:var(--fraco)"><div style="width:${o.p*100}%;height:5px;border-radius:9px;background:var(--acento)"></div><div class="abs" style="left:${o.p*100}%;top:-6px;width:17px;height:17px;margin-left:-8px;border-radius:50%;background:var(--texto)"></div></div>
+ <div class="tempos" style="top:620px;left:28px;right:28px"><span>${o.t[0]}</span><span>${o.t[1]}</span></div>
+ ${controles(128)}${pe('')}<div class="gesto"></div></div>`}
+const peca=(t,sub,x)=>`<div class="peca">${x}<p><b>${t}</b>${sub}</p></div>`;
+const moon={de:'Tidal Theatre',titulo:'Moonlit Tide',art:'Marina Vale',t:['1:26','3:24'],p:.42,fav:1};
+const mini=(c,t,a,p)=>`<div class="mini">${agua({h:78,y:9,p,capa:c,amp:3.4,per:40,gota:false,refl:false})}<div class="c"><img src="capas/${c}.png"><div style="flex:1"><b>${t}</b><span>${a}</span></div>${s('pausa')}<span style="width:8px"></span>${s('pro')}</div></div>`;
+const nav=on=>`<div class="nav">${[['casa','Início'],['bib','Biblioteca'],['busca','Buscar']].map(([a,t])=>`<div class="${t==on?'on':''}">${i(a)}${t}</div>`).join('')}</div><div class="gesto"></div>`;
+const guias=on=>`<div class="guias">${['Músicas','Álbuns','Artistas','Playlists','Vídeos'].map(t=>t==on?`<b>${t}</b>`:`<span>${t}</span>`).join('')}</div>`;
+const fontes=top=>`<div class="fontes" style="top:${top}px"><span class="on">Tudo</span><span>No celular</span><span>Navidrome</span><div style="flex:1"></div>${i('ord')}</div>`;
+const linha=(c,t,a,d,o={})=>`<div class="linha ${o.on?'on':''}"><img src="capas/${c}.png"><div class="t"><b>${t}</b><span>${i(o.f||'nuvem')}${a}</span></div>${o.fav?s('est','estrela'):''}<span class="d">${d}</span>${i('mais','mais')}</div>`;
+const musicas=`<div class="tel" style="${est('mar')}">${status}<div class="topo"><h1>Biblioteca</h1><div>${i('ale')}${i('eng')}</div></div>${guias('Músicas')}${fontes(152)}
+ <div class="lista" style="top:200px">${linha('aurora','Aurora Protocol','Polar Static','4:44',{f:'baix',fav:1})}${linha('mar','Curtain of Foam','Marina Vale','3:51')}${linha('cartao','Domingo Azul','Luísa Prado','3:21',{f:'cel'})}${linha('folhas','Fern & Feather','Linden Grove','2:44')}${linha('jazz','Floor 13','The Quiet Elevator','4:27',{f:'baix',fav:1})}${linha('neon','Last Boat Home','Night Ferry','3:38',{f:'cel'})}${linha('mar','Moonlit Tide','Marina Vale','3:24',{f:'baix',on:1,fav:1})}${linha('mar','Paper Boats','Marina Vale','3:07',{f:'baix'})}${linha('neon','Pier 9','Night Ferry','3:19')}</div>
+ ${mini('mar','Moonlit Tide','Marina Vale',.42)}${nav('Biblioteca')}</div>`;
+const g=(c,t,a)=>`<div><img src="capas/${c}.png"><b>${t}</b><span>${a}</span></div>`;
+const albuns=`<div class="tel" style="${est('jazz')}">${status}<div class="topo"><h1>Biblioteca</h1><div>${i('ale')}${i('eng')}</div></div>${guias('Álbuns')}${fontes(152)}
+ <div class="grade" style="top:206px">${g('aurora','Arctic Signals','Polar Static')}${g('folhas','Glasshouse','Linden Grove')}${g('sol','Golden Hour Sessions','Oak & Ember')}${g('neon','Neon Harbor','Night Ferry')}${g('cartao','Postcards from Nowhere','Luísa Prado')}${g('jazz','Small Hours','The Quiet Elevator')}</div>
+ ${mini('jazz','Floor 13','The Quiet Elevator',.68)}${nav('Biblioteca')}</div>`;
+const inicio=`<div class="tel" style="${est('mar')}">${status}<div class="topo"><h1>Início</h1><div>${i('eng')}</div></div>
+ <div class="atalhos" style="top:108px"><div>${s('est','" style="color:var(--ouro)')}Favoritas</div><div>${i('raio')}Mais tocadas</div><div>${i('baix')}Baixadas</div><div>${i('filme')}Vídeos</div></div>
+ <h2 class="abs" style="left:20px;top:260px">Continue ouvindo</h2><div class="fila" style="top:298px">${g('mar','Tidal Theatre','Marina Vale')}${g('neon','Neon Harbor','Night Ferry')}${g('jazz','Small Hours','The Quiet Elevator')}</div>
+ <h2 class="abs" style="left:20px;top:510px">Chegou agora</h2><div class="fila" style="top:548px">${g('cartao','Postcards from Nowhere','Luísa Prado')}${g('sol','Golden Hour Sessions','Oak & Ember')}${g('folhas','Glasshouse','Linden Grove')}</div>
+ ${mini('mar','Moonlit Tide','Marina Vale',.42)}${nav('Início')}</div>`;
+const videoPe=`<div class="tel" style="${est('mar')}"><div class="palco"><div class="nevoa" style="background-image:url(mar.png)"></div><div class="veu" style="background:var(--fundo);opacity:.76"></div>
+ <img class="abs" src="mar.png" style="top:92px;left:0;width:412px;height:232px;object-fit:cover"></div>
+ ${status}<div class="barra">${i('desce')}<span>Vídeos</span>${i('mais')}</div><div class="abs" style="right:16px;top:282px">${i('cheia')}</div>
+ <div class="letra" style="top:346px;font-size:27px;line-height:1.16;--k:62%"><p class="ja" style="margin-bottom:14px">A silver ribbon pulled</p><p class="agora" style="margin-bottom:14px">And all the words I saved</p><p>Moonlit tide, carry me slow</p></div>
+ ${agua({h:892,y:500,p:.42,capa:'mar',refl:false})}<div class="tempos" style="top:520px"><span>1:26</span><span>3:24</span></div>
+ <div class="abs" style="left:24px;right:24px;top:558px;display:flex;align-items:center;justify-content:space-between"><div><div class="titulo">Moonlit Tide</div><div class="art">Marina Vale</div></div>${s('est','" style="width:28px;height:28px;color:var(--ouro)')}</div>${controles(128)}${pe('Letra')}<div class="gesto"></div></div>`;
+const videoDeitado=ctl=>`<div class="tel deitado" style="${est('mar')}"><img class="abs" src="mar.png" style="width:892px;height:502px;top:-46px"><div class="veu" style="background:${ctl?'linear-gradient(#030a16e0,#030a1666 34%,transparent 55%),':''}linear-gradient(transparent 30%,#030a16cc)"></div>
+ <div class="letra" style="left:60px;right:60px;text-align:center;bottom:${ctl?128:44}px;font-size:36px;line-height:1.2;--k:62%"><p class="agora" style="display:inline-block">And all the words I saved</p><p style="font-size:23px;margin-top:8px;color:#ffffffa8">Moonlit tide, carry me slow</p></div>
+ ${ctl?`<div class="abs" style="left:36px;right:36px;top:22px;display:flex;justify-content:space-between;align-items:center"><div style="display:flex;gap:16px;align-items:center">${i('desce')}<div><b style="font-family:Familjen;font-size:20px">Moonlit Tide</b><div style="font-size:13.500px;color:var(--suave)">Marina Vale</div></div></div><div style="display:flex;gap:24px">${i('letra')}${i('reduz')}</div></div>
+ <div class="abs" style="left:0;bottom:0;width:892px;height:100px">${agua({w:892,h:100,y:16,p:.42,capa:'mar',refl:false}).replaceAll('var(--agua)','#0b2440').replace('fill="url(','fill-opacity=".72" fill="url(')}<div class="abs" style="left:36px;right:36px;top:34px;display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--suave)"><span>1:26</span><div style="display:flex;gap:44px;align-items:center;color:var(--texto)">${s('ant')}${s('pausa','" style="width:34px;height:34px')}${s('pro')}</div><span>3:24</span></div></div>`:''}</div>`;
+const TELAS={
+ slider:peca('1. Maré','A superfície da água é o desenho do volume da música inteira. Os trechos altos costumam ser os refrões.',palcoA('jazz',{de:'Small Hours',titulo:'Floor 13',art:'The Quiet Elevator',t:['2:05','4:27'],p:.47,fav:1,forma:'mare'}))+peca('1. Maré, com a letra','Continua no mesmo lugar, logo abaixo da letra.',palcoA('mar',{...moon,forma:'mare',letra:letraMoon(92,31).replace('rola','rola curta')}))+peca('2. Barras','A mesma informação em barrinhas, com reflexo na água.',palcoA('jazz',{de:'Small Hours',titulo:'Floor 13',art:'The Quiet Elevator',t:['2:05','4:27'],p:.47,fav:1,forma:'barras'}))+peca('3. Só no ponto atual','Linha lisa. A água sobe em volta da gota conforme o som daquele instante.',palcoA('jazz',{de:'Small Hours',titulo:'Floor 13',art:'The Quiet Elevator',t:['2:05','4:27'],p:.47,fav:1,forma:'vivo'})),
+ player:peca('A. Palco e água, com a capa','A capa fica no palco e se reflete na água. A linha entre os dois é a barra de progresso: arraste a gota.',palcoA('mar',moon))+peca('A. O mesmo player, com a letra','Toque na capa e a letra entra no palco, preenchida conforme é cantada. O resto não sai do lugar.',palcoA('mar',{...moon,letra:letraMoon(104,31)}))+peca('B. Clássico','Capa com margem e barra reta, mais perto do Symfonium.',classicoB('mar',moon)),
+ cores:peca('Last Boat Home','Capa roxa e rosa',palcoA('neon',{de:'Neon Harbor',titulo:'Last Boat Home',art:'Night Ferry',t:['0:31','3:38'],p:.2,letra:letraBoat(104,31)}))+peca('Floor 13','Capa vinho, parecida com a do seu print',palcoA('jazz',{de:'Small Hours',titulo:'Floor 13',art:'The Quiet Elevator',t:['3:01','4:27'],p:.68,fav:1}))+peca('Fern &amp; Feather','Capa clara: o app continua escuro',palcoA('folhas',{de:'Glasshouse',titulo:'Fern & Feather',art:'Linden Grove',t:['1:30','2:44'],p:.55}))+peca('Porch Light','Capa laranja',palcoA('sol',{de:'Golden Hour Sessions',titulo:'Porch Light',art:'Oak & Ember',t:['2:24','2:52'],p:.84})),
+ biblioteca:peca('Início','Atalhos, o que você ouvia e o que acabou de chegar.',inicio)+peca('Músicas','Celular e Navidrome numa lista só. O ícone mostra de onde vem: celular, nuvem ou já baixada.',musicas)+peca('Álbuns','A mesma tela, com as cores de outra música tocando.',albuns),
+ video:peca('Vídeo em pé','O vídeo ocupa o palco e a letra vem logo abaixo.',videoPe)+`<div class="peca" style="gap:30px">${peca('Vídeo deitado','Só o vídeo e a letra.',videoDeitado(false))}${peca('Vídeo deitado, depois de um toque','A água sobe com os controles e some sozinha.',videoDeitado(true))}</div>`};
+q.innerHTML=TELAS[location.hash.slice(1)||'player'];
+</script></body></html>
