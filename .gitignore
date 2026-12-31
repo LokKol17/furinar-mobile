@@ -1,0 +1,11 @@
+.ambiente
+.gradle/
+.kotlin/
+.superpowers/
+build/
+local.properties
+*.jks
+*.keystore
+*.apk
+.idea/
+*.iml

@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Roda o Gradle com pouca prioridade e mostra só o que importa; a saída inteira
+# fica em `ultimo.log`, na pasta de build. Caminhos da máquina ficam em
+# `.ambiente` (fora do git).
+#   ./compilar :nucleo:test                  lógica, segundos
+#   ./compilar :app:compileDebugKotlin       confere se o app compila
+#   ./compilar :app:assembleDebug            APK de teste
+set -uo pipefail
+cd "$(dirname "$0")"
+[ -f .ambiente ] && . ./.ambiente
+log="${FURINAR_BUILD:-build}/ultimo.log"
+mkdir -p "$(dirname "$log")"
+nice -n 10 ./gradlew --console=plain "$@" >"$log" 2>&1 </dev/null
+codigo=$?
+grep -E '^e: |^w: |FAILED|error:|went wrong|^> [^T]|Caused by|^BUILD|AssertionFailed|expected' "$log" | head -60
+exit $codigo
