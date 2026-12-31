@@ -156,6 +156,7 @@ private fun Conteudo(nav: Navegador) {
                 }
                 Destino.Configuracoes -> TelaConfiguracoes(nav)
                 Destino.Servidor -> TelaServidor(nav)
+                Destino.Contas -> TelaContas(nav)
                 Destino.Videos -> TelaVideos(nav)
                 Destino.Permissao -> PrimeiraVez(nav)
                 else -> TelaGrupo(nav, destino)

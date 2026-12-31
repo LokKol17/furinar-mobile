@@ -55,6 +55,7 @@ fun TelaConfiguracoes(nav: Navegador) {
     val excluidas by p.pastasExcluidas.fluxo.collectAsStateWithLifecycle()
     val faixas by app.biblioteca.faixas.collectAsStateWithLifecycle()
     val conta by app.servidor.conta.collectAsStateWithLifecycle()
+    val contas by app.contas.nomes.collectAsStateWithLifecycle()
     val transicao by p.transicao.fluxo.collectAsStateWithLifecycle()
     val pastasDeVideo by p.pastasDeVideo.fluxo.collectAsStateWithLifecycle()
     val escolherVideos = lembrarEscolhaDeVideos()
@@ -81,6 +82,10 @@ fun TelaConfiguracoes(nav: Navegador) {
                     Icones.nuvem, stringResource(R.string.servidor), Modifier.padding(top = 4.dp),
                     detalhe = conta?.endereco?.substringAfter("://") ?: stringResource(R.string.servidor_resumo),
                 ) { nav.abrir(Destino.Servidor) }
+                LinhaDeMenu(
+                    Icones.onda, stringResource(R.string.contas),
+                    detalhe = contas.keys.sorted().joinToString { it.nome }.ifEmpty { stringResource(R.string.contas_resumo) },
+                ) { nav.abrir(Destino.Contas) }
                 if (!nav.permitido) LinhaDeMenu(Icones.pasta, stringResource(R.string.musicas_do_celular), detalhe = stringResource(R.string.musicas_do_celular_texto)) { nav.abrir(Destino.Permissao) }
                 Secao(R.string.som)
                 Escolha(

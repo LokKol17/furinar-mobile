@@ -13,11 +13,13 @@ import furinar.servidor.Armazem
 import furinar.servidor.BancoServidor
 import furinar.servidor.Rede
 import furinar.servidor.Servidor
+import furinar.som.Acervo
 import furinar.som.LeitorDeMare
 import furinar.som.Tocador
 import furinar.telas.Artes
 import furinar.telas.Navegador
 import furinar.telas.carregadorDeCapas
+import furinar.telas.podeLerMusicas
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,7 +37,9 @@ class App : Application(), SingletonImageLoader.Factory {
     val armazem by lazy { Armazem(this, bancoServidor, preferencias, rede, escopo, servidor::cliente) }
     val biblioteca by lazy { Biblioteca(this, banco, servidor, preferencias, escopo) }
     val ordenadas by lazy { Ordenadas(biblioteca, armazem, preferencias, escopo) }
-    val tocador by lazy { Tocador(this, biblioteca, banco, preferencias, armazem, escopo, Escutas(biblioteca, servidor, preferencias)) }
+    val tocador by lazy { Tocador(this, biblioteca, banco, preferencias, armazem, escopo, Escutas(biblioteca, servidor, preferencias, contas)).also { Widget.acompanhar(this, it) } }
+    val contas by lazy { Contas(this, banco, rede, escopo) }
+    val acervo by lazy { Acervo(this, biblioteca) }
     val mares by lazy { LeitorDeMare(this, banco, armazem) }
     val letras by lazy { Letras(this, banco, preferencias, servidor) }
     /** Aqui, e não na tela, para continuar no mesmo lugar quando o Android a recria. */
@@ -43,6 +47,14 @@ class App : Application(), SingletonImageLoader.Factory {
     val artes by lazy { Artes(this) }
 
     override fun newImageLoader(context: PlatformContext) = carregadorDeCapas(this)
+
+    /** Sem a tela (fone, carro, widget), alguém precisa mandar ler as músicas para a fila voltar. */
+    fun acordar(): Tocador {
+        escopo.launch {
+            if (biblioteca.faixas.value == null) if (podeLerMusicas()) biblioteca.atualizar() else biblioteca.semCelular()
+        }
+        return tocador
+    }
 
     /** Sai da conta e apaga tudo o que veio dela. Nada muda no servidor. */
     suspend fun sairDoServidor() {

@@ -21,6 +21,8 @@ sealed interface Destino {
     data object Videos : Destino
     data object Configuracoes : Destino
     data object Servidor : Destino
+    /** Last.fm e ListenBrainz. */
+    data object Contas : Destino
     /** O pedido de acesso às músicas do celular, para quem começou só com o servidor. */
     data object Permissao : Destino
 }

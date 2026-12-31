@@ -160,7 +160,7 @@ private fun montar(destino: Destino): Grupo? {
                 Icones.baixada, vazio = R.string.sem_baixadas to R.string.sem_baixadas_dica,
             )
         }
-        Destino.Configuracoes, Destino.Servidor, Destino.Permissao, Destino.Videos -> null
+        Destino.Configuracoes, Destino.Servidor, Destino.Contas, Destino.Permissao, Destino.Videos -> null
     }
 }
 

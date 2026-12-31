@@ -2,6 +2,7 @@ package furinar.biblioteca
 
 import android.content.Context
 import android.database.ContentObserver
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -9,10 +10,14 @@ import android.provider.MediaStore
 import furinar.Preferencias
 import furinar.nucleo.FaixaRemota
 import furinar.nucleo.Ficha
+import furinar.nucleo.PlaylistRemota
+import furinar.nucleo.acharDoM3u
 import furinar.nucleo.casar
+import furinar.nucleo.lerM3u
 import furinar.nucleo.normalizarBusca
 import furinar.servidor.Servidor
 import furinar.servidor.uriDoServidor
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -64,9 +69,12 @@ class Biblioteca(
     private val _favoritas = MutableStateFlow<Map<String, Long>>(emptyMap())
     /** Chaves, da favorita mais nova para a mais antiga. */
     val favoritas: StateFlow<Set<String>> = combine(_favoritas, servidor.estrelas, porChave) { minhas, dele, todas ->
+        juntarFavoritas(minhas, dele, todas)
+    }.preparar(emptySet())
+
+    private fun juntarFavoritas(minhas: Map<String, Long>, dele: Map<String, Long>, todas: Map<String, Faixa>): Set<String> =
         (minhas.entries.map { it.key to it.value } + dele.entries.map { chaveDoServidor(it.key) to it.value })
             .sortedByDescending { it.second }.mapTo(LinkedHashSet()) { (c, _) -> todas[c]?.chave ?: c }
-    }.preparar(emptySet())
 
     private val _escutas = MutableStateFlow<Map<String, Escuta>>(emptyMap())
     val escutas: StateFlow<Map<String, Escuta>> = combine(_escutas, porChave) { l, todas ->
@@ -80,11 +88,14 @@ class Biblioteca(
     }.preparar(emptyMap())
 
     private val minhasPlaylists = MutableStateFlow<List<Playlist>>(emptyList())
-    val playlists: StateFlow<List<Playlist>> = combine(minhasPlaylists, servidor.playlists) { minhas, dele ->
+    val playlists: StateFlow<List<Playlist>> = combine(minhasPlaylists, servidor.playlists, ::juntarPlaylists).preparar(emptyList())
+
+    private fun juntarPlaylists(minhas: List<Playlist>, dele: List<PlaylistRemota>): List<Playlist> =
         (minhas + dele.map { p -> Playlist(chaveDoServidor(p.id), p.nome, p.faixas.map(::chaveDoServidor), p.soLeitura) })
             .sortedBy { normalizarBusca(it.nome) }
-    }.preparar(emptyList())
 
+    /** O que está no banco já foi lido. */
+    private val lido = CompletableDeferred<Unit>()
     private val mudancas = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val umaPorVez = Mutex()
     private var observando = false
@@ -96,6 +107,7 @@ class Biblioteca(
             _favoritas.value = banco.favoritas()
             _escutas.value = banco.escutas()
             minhasPlaylists.value = banco.playlists()
+            lido.complete(Unit)
         }
         escopo.launch(Dispatchers.IO) { _videos.compareAndSet(null, banco.videos().porTitulo()) }
         escopo.launch { preferencias.pastasDeVideo.fluxo.drop(1).collect { atualizarVideos() } }
@@ -246,6 +258,24 @@ class Biblioteca(
         }
     }
 
+    /**
+     * Cria uma playlist com as músicas de um arquivo `.m3u8` que estão na biblioteca.
+     * Devolve quantas achou e quantas havia; sem nenhuma, não cria. `null` se o arquivo não abre.
+     */
+    suspend fun importarPlaylist(arquivo: Uri, semNome: String): Pair<Int, Int>? {
+        val todas = faixas.filterNotNull().first()
+        val (nome, texto) = withContext(Dispatchers.IO) { lerArquivoDePlaylist(contexto, arquivo) } ?: return null
+        val (achadas, total) = withContext(Dispatchers.Default) {
+            val entradas = lerM3u(texto)
+            val onde = acharDoM3u(
+                entradas, todas.map { f -> f.chave.takeIf { f.noCelular } }, todas.map { Ficha(it.titulo, it.artista, it.album, it.duracaoMs) },
+            )
+            onde.filter { it >= 0 }.distinct().map(todas::get) to entradas.size
+        }
+        if (achadas.isNotEmpty()) criarPlaylist(nome ?: semNome, achadas)
+        return achadas.size to total
+    }
+
     suspend fun renomearPlaylist(p: Playlist, nome: String) =
         if (p.doServidor) servidor.renomearPlaylist(p.idLa, nome) else mudarMinhas { banco.renomearPlaylist(p.numero, nome) }
 
@@ -283,5 +313,18 @@ class Biblioteca(
         val musicas = faixas.filterNotNull().first()
         val videos = _videos.filterNotNull().first()
         return withContext(Dispatchers.Default) { indexar(musicas, videos) }
+    }
+
+    /** Como [favoritas] e [playlists], mas esperando a primeira leitura: quem pede de fora do app pede uma vez só. */
+    suspend fun favoritasProntas(): List<Faixa> {
+        val todas = prontas()
+        lido.await()
+        return juntarFavoritas(_favoritas.value, servidor.estrelas.value, todas).mapNotNull(todas::get)
+    }
+
+    suspend fun playlistsProntas(): List<Playlist> {
+        prontas()
+        lido.await()
+        return juntarPlaylists(minhasPlaylists.value, servidor.playlists.value)
     }
 }

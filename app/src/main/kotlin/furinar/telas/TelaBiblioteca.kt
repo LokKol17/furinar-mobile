@@ -1,5 +1,7 @@
 package furinar.telas
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -45,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -266,9 +269,26 @@ private fun ListaDePlaylists(nav: Navegador) {
     val app = lembrarApp()
     val playlists by app.biblioteca.playlists.collectAsStateWithLifecycle()
     val porChave by app.biblioteca.porChave.collectAsStateWithLifecycle()
+    val recursos = LocalResources.current
+    val escolher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { arquivo ->
+        // Do app, e não da tela: sair dela não interrompe a importação
+        if (arquivo != null) app.escopo.launch {
+            val r = app.biblioteca.importarPlaylist(arquivo, recursos.getString(R.string.playlist_importada))
+            nav.recado(
+                when {
+                    r == null || r.second == 0 -> recursos.getString(R.string.importar_falhou)
+                    r.first == 0 -> recursos.getString(R.string.importar_nenhuma)
+                    else -> recursos.getString(R.string.importar_feito, r.first, r.second)
+                },
+            )
+        }
+    }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
         item(key = "nova") {
             LinhaDeMenu(Icones.adicionar, stringResource(R.string.nova_playlist), cor = MaterialTheme.colorScheme.primary) { nav.folha = Folha.NovaPlaylist(emptyList()) }
+            LinhaDeMenu(Icones.pasta, stringResource(R.string.importar_playlist), detalhe = stringResource(R.string.importar_playlist_texto)) {
+                runCatching { escolher.launch(arrayOf("*/*")) }
+            }
         }
         if (playlists.isEmpty()) item { Vazio(stringResource(R.string.sem_playlists), stringResource(R.string.sem_playlists_dica)) }
         items(playlists, key = { it.id }) { p: Playlist ->

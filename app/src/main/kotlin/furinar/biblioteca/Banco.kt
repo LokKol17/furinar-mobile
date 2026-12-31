@@ -6,6 +6,7 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import android.net.Uri
+import furinar.nucleo.Ouvida
 
 /**
  * O que é do usuário e o que custa caro refazer. A lista de músicas não fica
@@ -13,7 +14,7 @@ import android.net.Uri
  * `caminho` guarda a chave da [Faixa].
  * Bloqueia: nunca chamar na thread da tela.
  */
-class Banco(contexto: Context) : SQLiteOpenHelper(contexto, "furinar.db", null, 2) {
+class Banco(contexto: Context) : SQLiteOpenHelper(contexto, "furinar.db", null, 3) {
     init {
         setWriteAheadLoggingEnabled(true)
     }
@@ -33,7 +34,7 @@ class Banco(contexto: Context) : SQLiteOpenHelper(contexto, "furinar.db", null, 
         db.execSQL("CREATE TABLE mares(caminho TEXT PRIMARY KEY, modificada INTEGER NOT NULL, pontos BLOB)")
         db.execSQL("CREATE TABLE anos(caminho TEXT PRIMARY KEY, ano INTEGER NOT NULL) WITHOUT ROWID")
         db.execSQL("CREATE TABLE letras(caminho TEXT PRIMARY KEY, texto TEXT, quando INTEGER NOT NULL)")
-        onUpgrade(db, 1, 2)
+        onUpgrade(db, 1, 3)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, antiga: Int, nova: Int) {
@@ -42,6 +43,13 @@ class Banco(contexto: Context) : SQLiteOpenHelper(contexto, "furinar.db", null, 
             db.execSQL(
                 "CREATE TABLE videos(chave TEXT PRIMARY KEY, uri TEXT NOT NULL, titulo TEXT NOT NULL, artista TEXT, " +
                     "duracao INTEGER NOT NULL, modificada INTEGER NOT NULL) WITHOUT ROWID",
+            )
+        }
+        if (antiga < 3) {
+            // Escutas que ainda não chegaram ao Last.fm ou ao ListenBrainz
+            db.execSQL(
+                "CREATE TABLE por_enviar(id INTEGER PRIMARY KEY AUTOINCREMENT, conta TEXT NOT NULL, artista TEXT NOT NULL, " +
+                    "titulo TEXT NOT NULL, album TEXT, duracao INTEGER NOT NULL, quando INTEGER NOT NULL)",
             )
         }
     }
@@ -170,6 +178,27 @@ class Banco(contexto: Context) : SQLiteOpenHelper(contexto, "furinar.db", null, 
         videos.forEach { v ->
             execSQL("INSERT INTO videos VALUES(?, ?, ?, ?, ?, ?)", arrayOf<Any?>(v.chave, "${v.uri}", v.titulo, v.artista, v.duracaoMs, v.modificada))
         }
+    }
+
+    /** As mais velhas primeiro, com o número de cada uma. */
+    fun porEnviar(conta: String): List<Pair<Long, Ouvida>> =
+        ler("SELECT id, artista, titulo, album, duracao, quando FROM por_enviar WHERE conta = ? ORDER BY id LIMIT 500", conta) {
+            it.getLong(0) to Ouvida(it.getString(1), it.getString(2), it.getString(3), it.getInt(4), it.getLong(5))
+        }
+
+    fun guardarPorEnviar(conta: String, o: Ouvida) {
+        writableDatabase.execSQL(
+            "INSERT INTO por_enviar(conta, artista, titulo, album, duracao, quando) VALUES(?, ?, ?, ?, ?, ?)",
+            arrayOf<Any?>(conta, o.artista, o.titulo, o.album, o.duracaoS, o.quandoS),
+        )
+    }
+
+    fun enviada(id: Long) {
+        writableDatabase.delete("por_enviar", "id = ?", arrayOf("$id"))
+    }
+
+    fun esquecerPorEnviar(conta: String) {
+        writableDatabase.delete("por_enviar", "conta = ?", arrayOf(conta))
     }
 
     /** Resposta guardada da internet: o texto (`null` = "não tem") e quando foi. */

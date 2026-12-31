@@ -29,7 +29,9 @@ import furinar.nucleo.fatorDoSono
 import furinar.nucleo.ordemAleatoria
 import furinar.servidor.Armazem
 import furinar.servidor.FabricaDeFontes
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
@@ -97,6 +99,10 @@ class Tocador(
     private val _avisos = MutableSharedFlow<Aviso>(extraBufferCapacity = 8, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val avisos: SharedFlow<Aviso> = _avisos.asSharedFlow()
 
+    private val _pronta = CompletableDeferred<Unit>()
+    /** Termina quando a fila da última vez já voltou. */
+    val pronta: Deferred<Unit> get() = _pronta
+
     private var fila: List<NaFila> = emptyList()
     private var pos = 0
     private var proximaChave = 0L
@@ -119,7 +125,10 @@ class Tocador(
     init {
         escopo.launch { preferencias.nivelarVolume.fluxo.drop(1).collect { ajustarVolume() } }
         escopo.launch { preferencias.transicao.fluxo.drop(1).collect { ligarRelogio() } }
-        escopo.launch { restaurar() }
+        escopo.launch {
+            restaurar()
+            _pronta.complete(Unit)
+        }
     }
 
     private fun novoPlayer(comFoco: Boolean): ExoPlayer {
