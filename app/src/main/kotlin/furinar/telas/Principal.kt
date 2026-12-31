@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.runtime.Composable
@@ -45,7 +46,9 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import furinar.R
+import furinar.app
 import furinar.som.Aviso
+import kotlinx.coroutines.launch
 
 val PERMISSAO_MUSICA =
     if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
@@ -55,7 +58,7 @@ class Principal : ComponentActivity() {
         const val ABRIR_PLAYER = "abrir_player"
     }
 
-    private val nav = Navegador()
+    private val nav get() = app.navegador
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val barra = SystemBarStyle.dark(Color.TRANSPARENT)
@@ -92,12 +95,12 @@ private fun Raiz(nav: Navegador) {
     LaunchedEffect(permitido) { if (permitido) app.biblioteca.atualizar() }
     LaunchedEffect(Unit) {
         app.tocador.avisos.collect {
-            nav.recados.showSnackbar(
+            val texto =
                 when (it) {
                     is Aviso.NaoTocou -> recursos.getString(R.string.nao_tocou, it.titulo)
                     Aviso.Desistiu -> recursos.getString(R.string.desistiu)
-                },
-            )
+                }
+            launch { nav.recado(texto) }
         }
     }
 
@@ -121,7 +124,8 @@ private fun Raiz(nav: Navegador) {
             Folhas(nav)
             SnackbarHost(
                 nav.recados,
-                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 150.dp),
+                if (nav.player) Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 50.dp)
+                else Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 150.dp),
             ) { Snackbar(it, containerColor = cores.texto, contentColor = cores.fundo) }
         }
     }

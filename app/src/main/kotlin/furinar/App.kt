@@ -11,6 +11,7 @@ import furinar.letras.Letras
 import furinar.som.LeitorDeMare
 import furinar.som.Tocador
 import furinar.telas.Artes
+import furinar.telas.Navegador
 import furinar.telas.carregadorDeCapas
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +27,8 @@ class App : Application(), SingletonImageLoader.Factory {
     val tocador by lazy { Tocador(this, biblioteca, banco, preferencias, escopo) }
     val mares by lazy { LeitorDeMare(this, banco) }
     val letras by lazy { Letras(this, banco, preferencias) }
+    /** Aqui, e não na tela, para continuar no mesmo lugar quando o Android a recria. */
+    val navegador by lazy { Navegador() }
     val artes by lazy { Artes(this) }
 
     override fun newImageLoader(context: PlatformContext) = carregadorDeCapas(this)

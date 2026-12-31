@@ -85,7 +85,30 @@ class Biblioteca(
             // Permissão retirada com o app aberto: fica como estava
             runCatching { lerMusicas(contexto, preferencias.pastasExcluidas.valor) }.getOrNull()
         }
-        if (lidas != null) _faixas.value = lidas
+        if (lidas != null) {
+            _faixas.value = lidas
+            completarAnos(lidas)
+        }
+    }
+
+    /**
+     * O índice do Android não traz o ano de FLAC, Ogg e Opus. Lê de uma faixa
+     * por álbum, uma vez só, e guarda.
+     */
+    private suspend fun completarAnos(lidas: List<Faixa>) {
+        val completas = withContext(Dispatchers.IO) {
+            val semAno = lidas.filter { it.ano == 0 && it.album != null }.groupBy { it.albumId }
+            if (semAno.isEmpty()) return@withContext null
+            val guardados = banco.anos()
+            val novos = HashMap<String, Int>()
+            val porAlbum = semAno.mapValues { (_, faixas) ->
+                val primeira = faixas.minBy { it.caminho }
+                guardados[primeira.caminho] ?: lerAno(contexto, primeira).also { novos[primeira.caminho] = it }
+            }
+            if (novos.isNotEmpty()) banco.guardarAnos(novos)
+            lidas.map { f -> porAlbum[f.albumId]?.takeIf { it > 0 && f.ano == 0 }?.let { f.copy(ano = it) } ?: f }
+        }
+        if (completas != null) _faixas.value = completas
     }
 
     suspend fun favoritar(faixa: Faixa, sim: Boolean) {

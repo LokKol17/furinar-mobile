@@ -2,6 +2,7 @@ package furinar.telas
 
 import android.content.Intent
 import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
@@ -73,7 +74,7 @@ fun TelaConfiguracoes(nav: Navegador) {
                 LinhaDeMenu(
                     null, stringResource(R.string.usar_lrc),
                     detalhe = if (pastaLrc.isEmpty()) stringResource(R.string.usar_lrc_texto) else Uri.parse(pastaLrc).lastPathSegment?.substringAfter(':')?.ifEmpty { "/" },
-                ) { escolher.launch(null) }
+                ) { escolher.launch(DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Music")) }
                 if (pastaLrc.isNotEmpty()) LinhaDeMenu(null, stringResource(R.string.parar_lrc), cor = MaterialTheme.colorScheme.primary) { soltarPasta() }
                 if (pastas.isNotEmpty()) Secao(R.string.pastas)
             }

@@ -29,6 +29,7 @@ class Banco(contexto: Context) : SQLiteOpenHelper(contexto, "furinar.db", null, 
         db.execSQL("CREATE TABLE fila(posicao INTEGER PRIMARY KEY, caminho TEXT NOT NULL, original INTEGER NOT NULL)")
         // `modificada` invalida a medida quando o arquivo muda
         db.execSQL("CREATE TABLE mares(caminho TEXT PRIMARY KEY, modificada INTEGER NOT NULL, pontos BLOB)")
+        db.execSQL("CREATE TABLE anos(caminho TEXT PRIMARY KEY, ano INTEGER NOT NULL) WITHOUT ROWID")
         db.execSQL("CREATE TABLE letras(caminho TEXT PRIMARY KEY, texto TEXT, quando INTEGER NOT NULL)")
     }
 
@@ -135,6 +136,13 @@ class Banco(contexto: Context) : SQLiteOpenHelper(contexto, "furinar.db", null, 
             put("modificada", faixa.modificada)
             put("pontos", pontos?.let { p -> ByteArray(p.size) { (p[it] * 255).toInt().toByte() } } ?: ByteArray(0))
         }, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    /** O ano lido do arquivo, pela primeira faixa do álbum; 0 = o arquivo não diz. */
+    fun anos(): Map<String, Int> = ler("SELECT caminho, ano FROM anos") { it.getString(0) to it.getInt(1) }.toMap()
+
+    fun guardarAnos(anos: Map<String, Int>) = transacao {
+        anos.forEach { (caminho, ano) -> execSQL("INSERT OR REPLACE INTO anos VALUES(?, ?)", arrayOf<Any>(caminho, ano)) }
     }
 
     /** Resposta guardada da internet: o texto (`null` = "não tem") e quando foi. */

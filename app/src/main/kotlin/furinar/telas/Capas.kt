@@ -36,10 +36,10 @@ import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.sin
 
-/** Pedido de capa pequena ao Coil. As faixas de um álbum dividem a mesma imagem. */
+/** Pedido de capa pequena ao Coil. As faixas de um artista num álbum dividem a mesma imagem. */
 @Immutable
 data class CapaPequena(val faixa: Faixa) {
-    val chave = if (faixa.album != null) "album-${faixa.albumId}" else "faixa-${faixa.id}-${faixa.modificada}"
+    val chave = if (faixa.album != null) "album-${faixa.albumId}-${faixa.artista}" else "faixa-${faixa.id}-${faixa.modificada}"
 }
 
 fun carregadorDeCapas(contexto: Context): ImageLoader = ImageLoader.Builder(contexto)

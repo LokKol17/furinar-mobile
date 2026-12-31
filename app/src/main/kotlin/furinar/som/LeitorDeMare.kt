@@ -66,17 +66,17 @@ class LeitorDeMare(private val contexto: Context, private val banco: Banco) {
             var entrou = false
             while (true) {
                 ensureActive()
-                if (!entrou) {
-                    val i = codec.dequeueInputBuffer(ESPERA_US)
-                    if (i >= 0) {
-                        val n = extrator.readSampleData(codec.getInputBuffer(i)!!, 0)
-                        if (n < 0) {
-                            codec.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                            entrou = true
-                        } else {
-                            codec.queueInputBuffer(i, 0, n, extrator.sampleTime, 0)
-                            extrator.advance()
-                        }
+                // Enche todas as entradas livres antes de esperar uma saída: o decodificador não fica à toa
+                while (!entrou) {
+                    val i = codec.dequeueInputBuffer(0)
+                    if (i < 0) break
+                    val n = extrator.readSampleData(codec.getInputBuffer(i)!!, 0)
+                    if (n < 0) {
+                        codec.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                        entrou = true
+                    } else {
+                        codec.queueInputBuffer(i, 0, n, extrator.sampleTime, 0)
+                        extrator.advance()
                     }
                 }
                 val o = codec.dequeueOutputBuffer(info, ESPERA_US)

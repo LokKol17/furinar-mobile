@@ -51,6 +51,12 @@ class Navegador {
         if (pilha.lastOrNull() != destino) pilha += destino
     }
 
+    /** O recado mais novo toma o lugar do anterior, em vez de esperar a vez. */
+    suspend fun recado(texto: String) {
+        recados.currentSnackbarData?.dismiss()
+        recados.showSnackbar(texto)
+    }
+
     fun irPara(nova: Aba) {
         pilha.clear()
         aba = nova

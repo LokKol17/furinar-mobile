@@ -1,6 +1,7 @@
 package furinar.biblioteca
 
 import android.content.Context
+import android.media.MediaMetadataRetriever
 import android.provider.MediaStore
 import android.provider.MediaStore.Audio.Media
 
@@ -45,6 +46,19 @@ fun lerMusicas(contexto: Context, excluidas: Set<String>): List<Faixa> {
     }
     return lista.sortedWith(compareBy({ furinar.nucleo.normalizarBusca(it.titulo) }, { it.caminho }))
 }
+
+/** O ano que está no arquivo, ou 0. Bloqueia. */
+fun lerAno(contexto: Context, faixa: Faixa): Int = runCatching {
+    val leitor = MediaMetadataRetriever()
+    try {
+        leitor.setDataSource(contexto, faixa.uri)
+        val texto = leitor.extractMetadata(MediaMetadataRetriever.METADATA_KEY_YEAR)
+            ?: leitor.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DATE)
+        texto?.take(4)?.toIntOrNull()?.takeIf { it in 1000..9999 && it != 1904 } ?: 0
+    } finally {
+        leitor.release()
+    }
+}.getOrDefault(0)
 
 fun agruparAlbuns(faixas: List<Faixa>): List<Album> =
     faixas.filter { it.album != null }.groupBy { it.albumId }.map { (id, grupo) ->

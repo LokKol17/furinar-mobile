@@ -121,6 +121,7 @@ fun BarraMare(
                 val corpo = Path()
                 var desenhada = -1f
                 val gota = PathParser().parsePathString("M0,-19C5,-10 9.5,-5 9.5,1.5a9.5,9.5 0 0,1 -19,0C-9.5,-5 -5,-10 0,-19Z").toPath()
+                val borda = 11.dp.toPx() // a gota nunca sai pela metade
                 val fino = Stroke(2.dp.toPx(), join = StrokeJoin.Round)
                 val grosso = Stroke(3.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                 onDrawBehind {
@@ -151,7 +152,7 @@ fun BarraMare(
                         drawLine(cores.texto.copy(alpha = .36f), Offset(x, linha), Offset(w, linha), 2.dp.toPx())
                         drawLine(cores.acento, Offset(0f, linha), Offset(x, linha), 3.6.dp.toPx(), StrokeCap.Round)
                     }
-                    translate(x, linha + 1.dp.toPx()) {
+                    translate(x.coerceIn(borda, maxOf(borda, w - borda)), linha + 1.dp.toPx()) {
                         scale(density * if (arrasto != null) 1.25f else 1f, pivot = Offset.Zero) { drawPath(gota, cores.texto) }
                     }
                 }

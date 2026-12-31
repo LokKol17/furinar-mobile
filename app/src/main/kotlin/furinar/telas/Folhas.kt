@@ -67,15 +67,15 @@ fun Folhas(nav: Navegador) {
     val escopo = app.escopo
     val telaEscopo = rememberCoroutineScope()
     val recursos = LocalResources.current
-    val recado: (Int) -> Unit = { id -> telaEscopo.launch { nav.recados.showSnackbar(recursos.getString(id)) } }
+    val recado: (Int) -> Unit = { id -> telaEscopo.launch { nav.recado(recursos.getString(id)) } }
     val fechar = { nav.folha = null }
     when (val f = nav.folha) {
         null -> Unit
-        is Folha.DaFaixa -> Subindo(fechar) { MenuDaFaixa(nav, f, escopo, recado) }
-        is Folha.DoGrupo -> Subindo(fechar) { MenuDoGrupo(nav, f, recado) }
+        is Folha.DaFaixa -> Subindo(fechar, inteira = true) { MenuDaFaixa(nav, f, escopo, recado) }
+        is Folha.DoGrupo -> Subindo(fechar, inteira = true) { MenuDoGrupo(nav, f, recado) }
         is Folha.EscolherPlaylist -> Subindo(fechar) { EscolherPlaylist(nav, f.faixas, escopo, recado) }
         Folha.Fila -> Subindo(fechar) { Fila() }
-        Folha.Dormir -> Subindo(fechar) { Dormir(fechar) }
+        Folha.Dormir -> Subindo(fechar, inteira = true) { Dormir(fechar) }
         is Folha.NovaPlaylist -> DialogoDeNome(R.string.nova_playlist, "", R.string.criar, fechar) { nome ->
             escopo.launch {
                 app.biblioteca.criarPlaylist(nome, f.faixas)
@@ -103,8 +103,8 @@ fun Folhas(nav: Navegador) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Subindo(fechar: () -> Unit, conteudo: @Composable () -> Unit) {
-    ModalBottomSheet(fechar, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false), containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+private fun Subindo(fechar: () -> Unit, inteira: Boolean = false, conteudo: @Composable () -> Unit) {
+    ModalBottomSheet(fechar, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = inteira), containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.navigationBarsPadding().padding(bottom = 8.dp)) { conteudo() }
     }
 }
