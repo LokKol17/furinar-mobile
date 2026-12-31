@@ -21,11 +21,16 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.runtime.Composable
@@ -79,6 +84,10 @@ class Principal : ComponentActivity() {
     }
 }
 
+/** Com o celular deitado, os botões do Android e a câmera ficam dos lados. */
+@Composable
+fun Modifier.livreDosLados() = windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+
 @Composable
 private fun Raiz(nav: Navegador) {
     val app = lembrarApp()
@@ -117,10 +126,12 @@ private fun Raiz(nav: Navegador) {
         Box(Modifier.fillMaxSize().drawBehind { drawRect(cores.fundo) }) {
             BackHandler(nav.podeVoltar) { nav.voltar() }
             if (!nav.permitido && conta == null) {
-                if (nav.pilha.lastOrNull() == Destino.Servidor) TelaServidor(nav) else PrimeiraVez(nav)
+                Box(Modifier.fillMaxSize().livreDosLados()) {
+                    if (nav.pilha.lastOrNull() == Destino.Servidor) TelaServidor(nav) else PrimeiraVez(nav)
+                }
                 return@Box
             }
-            Column(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().livreDosLados()) {
                 Box(Modifier.weight(1f).fillMaxWidth()) { Conteudo(nav) }
                 if (estado.faixa != null) MiniPlayer(nav, estado)
                 BarraDeAbas(nav)

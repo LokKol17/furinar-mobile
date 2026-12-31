@@ -6,10 +6,15 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -64,13 +69,13 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import furinar.R
+import furinar.letras.Resposta
 import furinar.nucleo.Letra
 import furinar.nucleo.Linha
 import furinar.nucleo.formatarTempo
 import furinar.nucleo.indiceDaLinha
 import furinar.nucleo.progressoDaLinha
 import furinar.som.Estado
-import furinar.letras.Resposta
 import kotlinx.coroutines.delay
 
 private const val CONTROLES_MS = 3_000L
@@ -257,21 +262,30 @@ private fun LetraSobreVideo(estado: Estado, modifier: Modifier) {
     val linhas = ((lembrarLetra(estado) as? Resposta.Achou)?.letra as? Letra.Sincronizada)?.linhas ?: return
     val tempo = lembrarTempo(linhas, estado.tocando)
     val atual by remember(linhas) { derivedStateOf { indiceDaLinha(linhas, tempo.doubleValue) } }
-    val agora = linhas.getOrNull(atual)?.texto.orEmpty()
-    val seguinte: Linha? = linhas.getOrNull(atual + 1)?.takeIf { it.texto.isNotEmpty() }
-    val vem by remember(seguinte) { derivedStateOf { seguinte != null && seguinte.tempo - tempo.doubleValue < VEM_AI_S } }
-    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (agora.isNotEmpty()) {
-            LinhaCantada(
-                agora, 0, { progressoDaLinha(linhas, atual, tempo.doubleValue) }, Modifier.fillMaxWidth(),
-                EstiloLetra.copy(fontSize = 28.sp, lineHeight = 33.sp, textAlign = TextAlign.Center, shadow = SOMBRA),
-            )
-        }
-        if (seguinte != null && (agora.isNotEmpty() || vem)) {
-            Text(
-                seguinte.texto, Modifier.fillMaxWidth(), Color.White.copy(alpha = .72f),
-                style = EstiloLetra.copy(fontSize = 19.sp, lineHeight = 24.sp, textAlign = TextAlign.Center, shadow = SOMBRA),
-            )
+    AnimatedContent(
+        atual, modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter,
+        transitionSpec = {
+            (slideInVertically(tween(TROCA_MS)) { it / 3 } + fadeIn(tween(TROCA_MS)))
+                .togetherWith(slideOutVertically(tween(TROCA_MS)) { -it / 3 } + fadeOut(tween(TROCA_MS / 2)))
+                .using(SizeTransform(clip = false))
+        },
+    ) { i ->
+        val agora = linhas.getOrNull(i)?.texto.orEmpty()
+        val seguinte: Linha? = linhas.getOrNull(i + 1)?.takeIf { it.texto.isNotEmpty() }
+        val vem by remember(seguinte) { derivedStateOf { seguinte != null && seguinte.tempo - tempo.doubleValue < VEM_AI_S } }
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (agora.isNotEmpty()) {
+                LinhaCantada(
+                    agora, 0, { progressoDaLinha(linhas, i, tempo.doubleValue) }, Modifier.fillMaxWidth(),
+                    EstiloLetra.copy(fontSize = 28.sp, lineHeight = 33.sp, textAlign = TextAlign.Center, shadow = SOMBRA),
+                )
+            }
+            if (seguinte != null && (agora.isNotEmpty() || vem)) {
+                Text(
+                    seguinte.texto, Modifier.fillMaxWidth(), Color.White.copy(alpha = .72f),
+                    style = EstiloLetra.copy(fontSize = 19.sp, lineHeight = 24.sp, textAlign = TextAlign.Center, shadow = SOMBRA),
+                )
+            }
         }
     }
 }

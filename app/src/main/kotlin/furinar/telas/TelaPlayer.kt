@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -114,9 +115,15 @@ fun TelaPlayer(nav: Navegador, arte: Arte) {
         if (video && (nav.telaCheia || (deitado && celular && !nav.semCheia))) {
             VideoCheio(nav, estado, arte, lembrarMare(estado))
         } else if (deitado) {
-            Row(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxSize().livreDosLados()) {
                 Palco(nav, arte, estado, Modifier.weight(1f).fillMaxHeight())
-                Painel(nav, arte, estado, Modifier.weight(1f).fillMaxHeight().statusBarsPadding())
+                Painel(
+                    nav, arte, estado,
+                    // A névoa passa das bordas; só dos lados ela não pode aparecer
+                    Modifier.weight(1f).fillMaxHeight()
+                        .drawWithContent { clipRect(top = -size.height) { this@drawWithContent.drawContent() } }
+                        .statusBarsPadding(),
+                )
             }
         } else {
             val folga = 1f + (LocalDensity.current.fontScale - 1f).coerceIn(0f, 1f) * .3f
