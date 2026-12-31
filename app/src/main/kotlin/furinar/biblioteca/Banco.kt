@@ -8,7 +8,8 @@ import android.database.sqlite.SQLiteOpenHelper
 
 /**
  * O que é do usuário e o que custa caro refazer. A lista de músicas não fica
- * aqui: ela vem do índice do Android. Tudo usa o caminho como chave.
+ * aqui: ela vem do índice do Android. A coluna
+ * `caminho` guarda a chave da [Faixa].
  * Bloqueia: nunca chamar na thread da tela.
  */
 class Banco(contexto: Context) : SQLiteOpenHelper(contexto, "furinar.db", null, 1) {
@@ -51,8 +52,8 @@ class Banco(contexto: Context) : SQLiteOpenHelper(contexto, "furinar.db", null, 
         }
     }
 
-    fun favoritas(): List<String> =
-        ler("SELECT caminho FROM favoritas ORDER BY quando DESC") { it.getString(0) }
+    /** Chave e quando foi marcada. */
+    fun favoritas(): Map<String, Long> = ler("SELECT caminho, quando FROM favoritas") { it.getString(0) to it.getLong(1) }.toMap()
 
     fun favoritar(caminho: String, sim: Boolean) {
         if (sim) {
@@ -80,7 +81,7 @@ class Banco(contexto: Context) : SQLiteOpenHelper(contexto, "furinar.db", null, 
             it.getLong(0) to it.getString(1)
         }.groupBy({ it.first }, { it.second })
         return ler("SELECT id, nome FROM playlists ORDER BY nome COLLATE NOCASE") {
-            Playlist(it.getLong(0), it.getString(1), faixas[it.getLong(0)].orEmpty())
+            Playlist("loc:${it.getLong(0)}", it.getString(1), faixas[it.getLong(0)].orEmpty())
         }
     }
 
@@ -125,15 +126,15 @@ class Banco(contexto: Context) : SQLiteOpenHelper(contexto, "furinar.db", null, 
 
     /** `null` = ainda não medida; vazia = medida, mas sem desenho. */
     fun mare(faixa: Faixa): FloatArray? =
-        ler("SELECT pontos FROM mares WHERE caminho = ? AND modificada = ?", faixa.caminho, "${faixa.modificada}") { c ->
+        ler("SELECT pontos FROM mares WHERE caminho = ? AND modificada = ?", faixa.chave, "${faixa.versao}") { c ->
             val b = c.getBlob(0) ?: ByteArray(0)
             FloatArray(b.size) { (b[it].toInt() and 255) / 255f }
         }.firstOrNull()
 
     fun guardarMare(faixa: Faixa, pontos: FloatArray?) {
         writableDatabase.insertWithOnConflict("mares", null, ContentValues().apply {
-            put("caminho", faixa.caminho)
-            put("modificada", faixa.modificada)
+            put("caminho", faixa.chave)
+            put("modificada", faixa.versao)
             put("pontos", pontos?.let { p -> ByteArray(p.size) { (p[it] * 255).toInt().toByte() } } ?: ByteArray(0))
         }, SQLiteDatabase.CONFLICT_REPLACE)
     }
@@ -157,3 +158,6 @@ class Banco(contexto: Context) : SQLiteOpenHelper(contexto, "furinar.db", null, 
         }, SQLiteDatabase.CONFLICT_REPLACE)
     }
 }
+
+/** Muda quando o arquivo muda. */
+private val Faixa.versao get() = if (noCelular) modificada else remota!!.tamanho

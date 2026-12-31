@@ -69,11 +69,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import furinar.R
+import furinar.biblioteca.Faixa
 import furinar.nucleo.formatarTempo
 import furinar.som.Estado
 import furinar.som.Repetir
-import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlinx.coroutines.launch
 
 /** Palco em cima (capa ou letra), água embaixo (controles), e a Maré entre os dois. */
 @Composable
@@ -218,13 +219,16 @@ private fun Painel(nav: Navegador, arte: Arte, estado: Estado, modifier: Modifie
     var arrasto by remember { mutableStateOf<Float?>(null) }
     val favoritas by app.biblioteca.favoritas.collectAsStateWithLifecycle()
 
-    val mare by produceState<FloatArray?>(null, faixa) {
+    // A do servidor só dá para medir depois de chegar inteira
+    val guardadas by app.armazem.guardadas.collectAsStateWithLifecycle()
+    fun inteira(f: Faixa?) = f != null && (f.noCelular || guardadas[f.remota?.id]?.completa == true)
+    val mare by produceState<FloatArray?>(null, faixa, inteira(faixa)) {
         value = null
         value = faixa?.let { app.mares.ler(it) }
     }
     // A próxima já fica medida para a troca, só com o player aberto
     val seguinte = estado.fila.getOrNull(estado.posicao + 1)?.faixa
-    LaunchedEffect(faixa, seguinte) { seguinte?.let { app.mares.ler(it) } }
+    LaunchedEffect(faixa, seguinte, inteira(seguinte)) { seguinte?.let { app.mares.ler(it) } }
 
     Box(modifier) {
         Box(
@@ -269,12 +273,12 @@ private fun Painel(nav: Navegador, arte: Arte, estado: Estado, modifier: Modifie
                         color = cores.suave, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
-                val favorita = faixa != null && faixa.caminho in favoritas
+                val favorita = faixa != null && faixa.chave in favoritas
                 Botao(
                     if (favorita) Icones.estrela else Icones.estrelaVazia,
                     stringResource(if (favorita) R.string.tirar_favorita else R.string.favoritar),
                     cor = if (favorita) Ouro else cores.texto, tamanho = 28.dp,
-                ) { faixa?.let { escopo.launch { app.biblioteca.favoritar(it, !favorita) } } }
+                ) { faixa?.let { app.biblioteca.favoritar(it, !favorita) } }
             }
             Spacer(Modifier.weight(1f))
             Controles(estado)

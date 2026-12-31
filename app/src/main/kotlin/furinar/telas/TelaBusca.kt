@@ -54,6 +54,7 @@ fun TelaBusca(nav: Navegador) {
     val albuns by b.albuns.collectAsStateWithLifecycle()
     val artistas by b.artistas.collectAsStateWithLifecycle()
     val favoritas by b.favoritas.collectAsStateWithLifecycle()
+    val guardadas by app.armazem.guardadas.collectAsStateWithLifecycle()
     val estado by app.tocador.estado.collectAsStateWithLifecycle()
     var texto by rememberSaveable { mutableStateOf("") }
     val foco = LocalFocusManager.current
@@ -87,16 +88,16 @@ fun TelaBusca(nav: Navegador) {
         val a = achados ?: return@Column
         if (a.nada) return@Column Vazio(stringResource(R.string.nada_achado), stringResource(R.string.nada_achado_dica))
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
-            if (a.artistas.isNotEmpty()) item { Secao(R.string.artistas) }
+            if (a.artistas.isNotEmpty()) item { Titulo(R.string.artistas) }
             items(a.artistas, key = { "a" + it.nome }) { LinhaDeArtista(it) { nav.abrir(Destino.DoArtista(it.nome)) } }
-            if (a.albuns.isNotEmpty()) item { Secao(R.string.albuns) }
-            items(a.albuns, key = { "b" + it.id }) {
-                LinhaComCapa(it.faixas.first(), it.nome, it.artista ?: stringResource(R.string.varios_artistas)) { nav.abrir(Destino.DoAlbum(it.id)) }
+            if (a.albuns.isNotEmpty()) item { Titulo(R.string.albuns) }
+            items(a.albuns, key = { "b" + it.chave }) {
+                LinhaComCapa(it.faixas.first(), it.nome, it.artista ?: stringResource(R.string.varios_artistas)) { nav.abrir(Destino.DoAlbum(it.chave)) }
             }
-            if (a.faixas.isNotEmpty()) item { Secao(R.string.musicas) }
-            itemsIndexed(a.faixas, key = { _, f -> f.id }) { i, f ->
+            if (a.faixas.isNotEmpty()) item { Titulo(R.string.musicas) }
+            itemsIndexed(a.faixas, key = { _, f -> f.chave }) { i, f ->
                 LinhaDeFaixa(
-                    f, atual = f.id == estado.faixa?.id, favorita = f.caminho in favoritas,
+                    f, atual = f.chave == estado.faixa?.chave, favorita = f.chave in favoritas, guardadas = guardadas,
                     aoTocar = { foco.clearFocus(); app.tocador.tocar(a.faixas, i) }, aoMenu = { nav.folha = Folha.DaFaixa(f) },
                 )
             }
@@ -105,5 +106,5 @@ fun TelaBusca(nav: Navegador) {
 }
 
 @Composable
-private fun Secao(texto: Int) =
+private fun Titulo(texto: Int) =
     Text(stringResource(texto), Modifier.padding(start = 20.dp, top = 18.dp, bottom = 6.dp).semantics { heading() }, style = TituloSecao, color = MaterialTheme.colorScheme.onSurface)

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Até o Android 11. A conta e a cópia da biblioteca do servidor não saem do aparelho. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="servidor.xml" />
+    <exclude domain="sharedpref" path="contas.xml" />
+    <exclude domain="database" path="servidor.db" />
+    <exclude domain="database" path="servidor.db-wal" />
+    <exclude domain="database" path="servidor.db-shm" />
+</full-backup-content>

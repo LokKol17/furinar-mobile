@@ -34,6 +34,17 @@ class Preferencias(contexto: Context) {
     val ordemAlbuns = texto("ordem_albuns", "")
     val ordemArtistas = texto("ordem_artistas", "")
 
+    /** De onde são as listas da Biblioteca: o nome de uma [furinar.biblioteca.Origem]. */
+    val origem = texto("origem", "")
+
+    /** Quanto as músicas do servidor já ouvidas podem ocupar. */
+    val limiteMb = numero("limite_mb", 2_000)
+    /** Trazer a próxima música do servidor também em rede paga por uso. */
+    val adiantarNosDados = logica("adiantar_nos_dados", true)
+    val avisarServidor = logica("avisar_servidor", true)
+    /** Segundos de transição entre as músicas; 0 = sem. */
+    val transicao = numero("transicao", 0)
+
     val aleatorio = logica("aleatorio", false)
     val repetir = texto("repetir", "")
     val pediuPermissao = logica("pediu_permissao", false)
@@ -46,6 +57,7 @@ class Preferencias(contexto: Context) {
         set(v) = sp.edit { putLong("fila_posicao", v) }
 
     private fun logica(chave: String, padrao: Boolean) = nova(sp.getBoolean(chave, padrao)) { putBoolean(chave, it) }
+    private fun numero(chave: String, padrao: Int) = nova(sp.getInt(chave, padrao)) { putInt(chave, it) }
     private fun texto(chave: String, padrao: String) = nova(sp.getString(chave, padrao)!!) { putString(chave, it) }
     private fun <T> nova(inicial: T, por: SharedPreferences.Editor.(T) -> Unit) =
         Preferencia(inicial) { sp.edit { por(it) } }

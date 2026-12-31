@@ -15,6 +15,9 @@ sealed interface Aviso {
     data class NaoTocou(val titulo: String) : Aviso
     /** Várias faixas seguidas falharam: parou de tentar. */
     data object Desistiu : Aviso
+    data object SemRede : Aviso
+    /** O servidor não aceita mais a conta. */
+    data object SemLogin : Aviso
 }
 
 /** Um lugar na fila. A mesma faixa pode aparecer mais de uma vez; a `chave` não. */
@@ -25,6 +28,8 @@ data class NaFila(val chave: Long, val faixa: Faixa, /** Lugar antes do aleatór
 data class Estado(
     val faixa: Faixa? = null,
     val tocando: Boolean = false,
+    /** Quer tocar, mas ainda espera o som chegar. */
+    val carregando: Boolean = false,
     val duracaoMs: Long = 0,
     val aleatorio: Boolean = false,
     val repetir: Repetir = Repetir.NAO,
@@ -33,4 +38,6 @@ data class Estado(
     val posicao: Int = 0,
     val sono: Sono? = null,
     val etiquetas: Etiquetas? = null,
+    /** Largura ÷ altura do vídeo, ou 0 se não há um. */
+    val proporcao: Float = 0f,
 )

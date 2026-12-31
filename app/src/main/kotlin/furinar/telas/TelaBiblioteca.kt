@@ -27,11 +27,14 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -56,7 +60,9 @@ import furinar.biblioteca.Faixa
 import furinar.biblioteca.OrdemAlbuns
 import furinar.biblioteca.OrdemArtistas
 import furinar.biblioteca.OrdemMusicas
+import furinar.biblioteca.Origem
 import furinar.biblioteca.Playlist
+import furinar.servidor.Sincronia
 import kotlinx.coroutines.launch
 
 private val GUIAS = listOf(R.string.musicas, R.string.albuns, R.string.artistas, R.string.playlists)
@@ -64,7 +70,9 @@ private val GUIAS = listOf(R.string.musicas, R.string.albuns, R.string.artistas,
 @Composable
 fun TelaBiblioteca(nav: Navegador) {
     val app = lembrarApp()
+    val todas by app.biblioteca.faixas.collectAsStateWithLifecycle()
     val musicas by app.ordenadas.musicas.collectAsStateWithLifecycle()
+    val conta by app.servidor.conta.collectAsStateWithLifecycle()
     val paginas = rememberPagerState { GUIAS.size }
     val escopo = rememberCoroutineScope()
     Column(Modifier.fillMaxSize()) {
@@ -74,7 +82,7 @@ fun TelaBiblioteca(nav: Navegador) {
             }
             Botao(Icones.ajustes, stringResource(R.string.configuracoes)) { nav.abrir(Destino.Configuracoes) }
         }
-        if (musicas?.isEmpty() == true) return@Column SemMusicas(nav)
+        if (todas?.isEmpty() == true) return@Column SemMusicas(nav)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(start = 10.dp)) {
                 GUIAS.forEachIndexed { i, nome ->
@@ -95,17 +103,60 @@ fun TelaBiblioteca(nav: Navegador) {
                     }
                 }
             }
+            if (conta != null) BotaoDeOrigem()
             BotaoDeOrdem(paginas.currentPage)
         }
-        HorizontalPager(paginas, Modifier.fillMaxSize()) { pagina ->
-            when (pagina) {
-                0 -> musicas?.let { ListaDeFaixas(nav, it) }
-                1 -> GradeDeAlbuns(nav)
-                2 -> ListaDeArtistas(nav)
-                else -> ListaDePlaylists(nav)
+        Puxar {
+            HorizontalPager(paginas, Modifier.fillMaxSize()) { pagina ->
+                when (pagina) {
+                    0 -> musicas?.let {
+                        if (it.isEmpty()) Rolavel { Vazio(stringResource(R.string.nada_desta_origem), stringResource(R.string.nada_desta_origem_dica)) }
+                        else ListaDeFaixas(nav, it)
+                    }
+                    1 -> GradeDeAlbuns(nav)
+                    2 -> ListaDeArtistas(nav)
+                    else -> ListaDePlaylists(nav)
+                }
             }
         }
     }
+}
+
+/** Puxar para baixo lê de novo o celular e o servidor. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Puxar(conteudo: @Composable () -> Unit) {
+    val app = lembrarApp()
+    val escopo = rememberCoroutineScope()
+    var lendo by remember { mutableStateOf(false) }
+    val sincronia by app.servidor.sincronia.collectAsStateWithLifecycle()
+    PullToRefreshBox(
+        isRefreshing = lendo || sincronia is Sincronia.Andando,
+        onRefresh = {
+            escopo.launch {
+                lendo = true
+                app.servidor.sincronizar(forcar = true)
+                if (app.navegador.permitido) app.biblioteca.atualizar()
+                lendo = false
+            }
+        },
+        modifier = Modifier.fillMaxSize(),
+    ) { conteudo() }
+}
+
+/** Para o puxar funcionar também numa tela sem lista. */
+@Composable
+private fun Rolavel(conteudo: @Composable () -> Unit) =
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { conteudo() }
+
+@Composable
+private fun BotaoDeOrigem() {
+    val preferencia = lembrarApp().preferencias.origem
+    val atual by preferencia.fluxo.collectAsStateWithLifecycle()
+    MenuDeEscolha(
+        Icones.filtro, stringResource(R.string.de_onde), preferencia, ligado = atual.isNotEmpty() && atual != Origem.TUDO.name,
+        listOf(Origem.TUDO.name to R.string.origem_tudo, Origem.CELULAR.name to R.string.origem_celular, Origem.SERVIDOR.name to R.string.origem_servidor),
+    )
 }
 
 @Composable
@@ -123,21 +174,21 @@ private fun BotaoDeOrdem(pagina: Int) {
         2 -> p.ordemArtistas to listOf(OrdemArtistas.NOME to R.string.ordem_nome, OrdemArtistas.MUSICAS to R.string.ordem_musicas)
         else -> return
     }
-    MenuDeOrdem(preferencia, opcoes.map { it.first.name to it.second })
+    MenuDeEscolha(Icones.ordem, stringResource(R.string.ordenar), preferencia, ligado = false, opcoes.map { it.first.name to it.second })
 }
 
 @Composable
-private fun MenuDeOrdem(preferencia: Preferencia<String>, opcoes: List<Pair<String, Int>>) {
+private fun MenuDeEscolha(icone: ImageVector, nome: String, preferencia: Preferencia<String>, ligado: Boolean, opcoes: List<Pair<String, Int>>) {
     var aberto by remember { mutableStateOf(false) }
     val atual by preferencia.fluxo.collectAsStateWithLifecycle()
-    Box(Modifier.padding(end = 8.dp)) {
-        Botao(Icones.ordem, stringResource(R.string.ordenar)) { aberto = true }
+    Box {
+        Botao(icone, nome, cor = if (ligado) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface) { aberto = true }
         DropdownMenu(aberto, { aberto = false }) {
-            opcoes.forEachIndexed { i, (nome, texto) ->
-                val escolhida = atual == nome || (i == 0 && opcoes.none { it.first == atual })
+            opcoes.forEachIndexed { i, (valor, texto) ->
+                val escolhida = atual == valor || (i == 0 && opcoes.none { it.first == atual })
                 DropdownMenuItem(
                     { Text(stringResource(texto), color = if (escolhida) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface) },
-                    { preferencia.valor = nome; aberto = false },
+                    { preferencia.valor = valor; aberto = false },
                     trailingIcon = if (escolhida) ({ Icon(Icones.certo, stringResource(R.string.escolhido), Modifier.size(20.dp)) }) else null,
                 )
             }
@@ -151,10 +202,11 @@ fun ListaDeFaixas(nav: Navegador, faixas: List<Faixa>, modifier: Modifier = Modi
     val app = lembrarApp()
     val estado by app.tocador.estado.collectAsStateWithLifecycle()
     val favoritas by app.biblioteca.favoritas.collectAsStateWithLifecycle()
+    val guardadas by app.armazem.guardadas.collectAsStateWithLifecycle()
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
-        itemsIndexed(faixas, key = { _, f -> f.id }, contentType = { _, _ -> 0 }) { i, f ->
+        itemsIndexed(faixas, key = { _, f -> f.chave }, contentType = { _, _ -> 0 }) { i, f ->
             LinhaDeFaixa(
-                f, atual = f.id == estado.faixa?.id, favorita = f.caminho in favoritas,
+                f, atual = f.chave == estado.faixa?.chave, favorita = f.chave in favoritas, guardadas = guardadas,
                 aoTocar = { app.tocador.tocar(faixas, i) }, aoMenu = { nav.folha = Folha.DaFaixa(f) },
             )
         }
@@ -165,19 +217,19 @@ fun ListaDeFaixas(nav: Navegador, faixas: List<Faixa>, modifier: Modifier = Modi
 private fun GradeDeAlbuns(nav: Navegador) {
     val albuns by lembrarApp().ordenadas.albuns.collectAsStateWithLifecycle()
     val lista = albuns ?: return
-    if (lista.isEmpty()) return Vazio(stringResource(R.string.sem_albuns), stringResource(R.string.sem_albuns_dica))
+    if (lista.isEmpty()) return Rolavel { Vazio(stringResource(R.string.sem_albuns), stringResource(R.string.sem_albuns_dica)) }
     LazyVerticalGrid(
         GridCells.Adaptive(150.dp), Modifier.fillMaxSize(),
         contentPadding = PaddingValues(20.dp, 8.dp, 20.dp, 20.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) { items(lista, key = { it.id }) { CartaoDeAlbum(it) { nav.abrir(Destino.DoAlbum(it.id)) } } }
+    ) { items(lista, key = { it.chave }) { CartaoDeAlbum(it) { nav.abrir(Destino.DoAlbum(it.chave)) } } }
 }
 
 @Composable
 private fun ListaDeArtistas(nav: Navegador) {
     val artistas by lembrarApp().ordenadas.artistas.collectAsStateWithLifecycle()
     val lista = artistas ?: return
-    if (lista.isEmpty()) return Vazio(stringResource(R.string.sem_artistas), stringResource(R.string.sem_albuns_dica))
+    if (lista.isEmpty()) return Rolavel { Vazio(stringResource(R.string.sem_artistas), stringResource(R.string.sem_albuns_dica)) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
         items(lista, key = { it.nome }) { LinhaDeArtista(it) { nav.abrir(Destino.DoArtista(it.nome)) } }
     }
@@ -209,16 +261,17 @@ fun LinhaComCapa(faixa: Faixa?, titulo: String, detalhe: String, redonda: Boolea
 private fun ListaDePlaylists(nav: Navegador) {
     val app = lembrarApp()
     val playlists by app.biblioteca.playlists.collectAsStateWithLifecycle()
-    val porCaminho by app.biblioteca.porCaminho.collectAsStateWithLifecycle()
+    val porChave by app.biblioteca.porChave.collectAsStateWithLifecycle()
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
         item(key = "nova") {
             LinhaDeMenu(Icones.adicionar, stringResource(R.string.nova_playlist), cor = MaterialTheme.colorScheme.primary) { nav.folha = Folha.NovaPlaylist(emptyList()) }
         }
         if (playlists.isEmpty()) item { Vazio(stringResource(R.string.sem_playlists), stringResource(R.string.sem_playlists_dica)) }
         items(playlists, key = { it.id }) { p: Playlist ->
-            val faixas = remember(p, porCaminho) { p.caminhos.mapNotNull(porCaminho::get) }
+            val faixas = remember(p, porChave) { p.chaves.mapNotNull(porChave::get) }
             LinhaComCapa(
-                faixas.firstOrNull(), p.nome, pluralStringResource(R.plurals.n_musicas, faixas.size, faixas.size),
+                faixas.firstOrNull(), p.nome,
+                pluralStringResource(R.plurals.n_musicas, faixas.size, faixas.size) + if (p.doServidor) ", " + stringResource(R.string.no_servidor) else "",
                 aoMenu = { nav.folha = Folha.DoGrupo(p.nome, faixas, p) },
             ) { nav.abrir(Destino.DaPlaylist(p.id)) }
         }

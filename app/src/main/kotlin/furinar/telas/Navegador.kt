@@ -12,12 +12,16 @@ import furinar.biblioteca.Playlist
 enum class Aba { INICIO, BIBLIOTECA, BUSCAR }
 
 sealed interface Destino {
-    data class DoAlbum(val id: Long) : Destino
+    data class DoAlbum(val chave: String) : Destino
     data class DoArtista(val nome: String) : Destino
-    data class DaPlaylist(val id: Long) : Destino
+    data class DaPlaylist(val id: String) : Destino
     data object Favoritas : Destino
     data object MaisTocadas : Destino
+    data object Baixadas : Destino
     data object Configuracoes : Destino
+    data object Servidor : Destino
+    /** O pedido de acesso às músicas do celular, para quem começou só com o servidor. */
+    data object Permissao : Destino
 }
 
 /** O que sobe por cima da tela. */
@@ -31,6 +35,7 @@ sealed interface Folha {
     data class ApagarPlaylist(val playlist: Playlist) : Folha
     data object Fila : Folha
     data object Dormir : Folha
+    data object SairDoServidor : Folha
 }
 
 /** Onde o usuário está no app. */
@@ -41,6 +46,8 @@ class Navegador {
     var player by mutableStateOf(false)
     var verLetra by mutableStateOf(false)
     var folha by mutableStateOf<Folha?>(null)
+    /** Se o Android deixa ler as músicas do celular. */
+    var permitido by mutableStateOf(false)
     val recados = SnackbarHostState()
 
     val podeVoltar get() = player || pilha.isNotEmpty() || aba != Aba.INICIO

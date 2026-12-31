@@ -5,6 +5,8 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,16 +14,22 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -45,7 +53,9 @@ fun TelaConfiguracoes(nav: Navegador) {
     val pastaLrc by p.pastaDeLetras.fluxo.collectAsStateWithLifecycle()
     val excluidas by p.pastasExcluidas.fluxo.collectAsStateWithLifecycle()
     val faixas by app.biblioteca.faixas.collectAsStateWithLifecycle()
-    val pastas = remember(faixas, excluidas) { (faixas.orEmpty().map { it.pasta } + excluidas).distinct().sorted() }
+    val conta by app.servidor.conta.collectAsStateWithLifecycle()
+    val transicao by p.transicao.fluxo.collectAsStateWithLifecycle()
+    val pastas = remember(faixas, excluidas) { (faixas.orEmpty().filter { it.noCelular }.map { it.pasta } + excluidas).distinct().sorted() }
 
     fun soltarPasta() {
         val velha = p.pastaDeLetras.valor
@@ -61,13 +71,19 @@ fun TelaConfiguracoes(nav: Navegador) {
     }
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Botao(Icones.volta, stringResource(R.string.voltar), aoTocar = nav::voltar)
-            Text(stringResource(R.string.configuracoes), Modifier.padding(start = 6.dp).semantics { heading() }, style = TituloTela.copy(fontSize = 26.sp))
-        }
+        TopoComVolta(nav, stringResource(R.string.configuracoes))
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
             item {
+                LinhaDeMenu(
+                    Icones.nuvem, stringResource(R.string.servidor), Modifier.padding(top = 4.dp),
+                    detalhe = conta?.endereco?.substringAfter("://") ?: stringResource(R.string.servidor_resumo),
+                ) { nav.abrir(Destino.Servidor) }
+                if (!nav.permitido) LinhaDeMenu(Icones.pasta, stringResource(R.string.musicas_do_celular), detalhe = stringResource(R.string.musicas_do_celular_texto)) { nav.abrir(Destino.Permissao) }
                 Secao(R.string.som)
+                Escolha(
+                    R.string.transicao, listOf(0, 3, 6, 10).map { it to if (it == 0) stringResource(R.string.transicao_sem) else stringResource(R.string.segundos, it) },
+                    transicao, detalhe = R.string.transicao_texto,
+                ) { p.transicao.valor = it }
                 Chave(R.string.nivelar, R.string.nivelar_texto, nivelar) { p.nivelarVolume.valor = it }
                 Secao(R.string.letras)
                 Chave(R.string.letras_internet, R.string.letras_internet_texto, daInternet) { p.letrasDaInternet.valor = it }
@@ -95,11 +111,11 @@ fun TelaConfiguracoes(nav: Navegador) {
 }
 
 @Composable
-private fun Secao(texto: Int) =
+fun Secao(texto: Int) =
     Text(stringResource(texto), Modifier.padding(start = 24.dp, top = 22.dp, bottom = 4.dp).semantics { heading() }, style = TituloSecao)
 
 @Composable
-private fun Chave(titulo: Int, texto: Int, ligada: Boolean, aoMudar: (Boolean) -> Unit) =
+fun Chave(titulo: Int, texto: Int, ligada: Boolean, aoMudar: (Boolean) -> Unit) =
     Linha(stringResource(titulo), stringResource(texto), ligada, aoMudar)
 
 @Composable
@@ -113,5 +129,33 @@ private fun Linha(titulo: String, texto: String, ligada: Boolean, aoMudar: (Bool
             Text(texto, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.5.sp, lineHeight = 19.sp)
         }
         Switch(ligada, null)
+    }
+}
+
+/** Uma linha que mostra o valor atual e abre as opções. */
+@Composable
+fun <T> Escolha(titulo: Int, opcoes: List<Pair<T, String>>, atual: T, detalhe: Int? = null, aoEscolher: (T) -> Unit) {
+    var aberta by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            Modifier.fillMaxWidth().clickable { aberta = true }.heightIn(min = 60.dp).padding(horizontal = 24.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f).padding(end = 16.dp)) {
+                Text(stringResource(titulo))
+                if (detalhe != null) Text(stringResource(detalhe), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.5.sp, lineHeight = 19.sp)
+            }
+            Text(opcoes.firstOrNull { it.first == atual }?.second.orEmpty(), color = MaterialTheme.colorScheme.primary)
+        }
+        Box(Modifier.align(Alignment.BottomEnd).padding(end = 24.dp)) {
+            DropdownMenu(aberta, { aberta = false }) {
+                opcoes.forEach { (valor, texto) ->
+                    DropdownMenuItem(
+                        { Text(texto) }, { aberta = false; aoEscolher(valor) },
+                        trailingIcon = if (valor == atual) ({ Icon(Icones.certo, stringResource(R.string.escolhido), Modifier.size(20.dp)) }) else null,
+                    )
+                }
+            }
+        }
     }
 }

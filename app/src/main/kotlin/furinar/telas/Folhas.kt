@@ -23,12 +23,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -46,6 +48,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
@@ -54,7 +57,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import furinar.R
+import furinar.biblioteca.Adicao
 import furinar.biblioteca.Faixa
+import furinar.nucleo.ErroServidor
+import furinar.servidor.ServicoDownloads
 import furinar.som.Sono
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -74,16 +80,27 @@ fun Folhas(nav: Navegador) {
         is Folha.DaFaixa -> Subindo(fechar, inteira = true) { MenuDaFaixa(nav, f, escopo, recado) }
         is Folha.DoGrupo -> Subindo(fechar, inteira = true) { MenuDoGrupo(nav, f, recado) }
         is Folha.EscolherPlaylist -> Subindo(fechar) { EscolherPlaylist(nav, f.faixas, escopo, recado) }
+        Folha.SairDoServidor -> AlertDialog(
+            fechar,
+            confirmButton = { TextButton({ fechar(); escopo.launch { app.sairDoServidor() } }) { Text(stringResource(R.string.sair)) } },
+            dismissButton = { TextButton(fechar) { Text(stringResource(R.string.cancelar)) } },
+            title = { Text(stringResource(R.string.sair_do_servidor)) },
+            text = { Text(stringResource(R.string.sair_do_servidor_texto)) },
+        )
         Folha.Fila -> Subindo(fechar) { Fila() }
         Folha.Dormir -> Subindo(fechar, inteira = true) { Dormir(fechar) }
-        is Folha.NovaPlaylist -> DialogoDeNome(R.string.nova_playlist, "", R.string.criar, fechar) { nome ->
+        is Folha.NovaPlaylist -> DialogoDeNome(R.string.nova_playlist, "", R.string.criar, fechar, app.servidor.conta.value != null) { nome, noServidor ->
             escopo.launch {
-                app.biblioteca.criarPlaylist(nome, f.faixas)
-                if (f.faixas.isNotEmpty()) recado(R.string.adicionada_playlist)
+                try {
+                    app.biblioteca.criarPlaylist(nome, f.faixas, noServidor)
+                    if (f.faixas.isNotEmpty()) recado(R.string.adicionada_playlist)
+                } catch (_: ErroServidor) {
+                    recado(R.string.playlist_sem_rede)
+                }
             }
         }
-        is Folha.RenomearPlaylist -> DialogoDeNome(R.string.renomear, f.playlist.nome, R.string.renomear, fechar) { nome ->
-            escopo.launch { app.biblioteca.renomearPlaylist(f.playlist.id, nome) }
+        is Folha.RenomearPlaylist -> DialogoDeNome(R.string.renomear, f.playlist.nome, R.string.renomear, fechar) { nome, _ ->
+            escopo.launch { app.biblioteca.renomearPlaylist(f.playlist, nome) }
         }
         is Folha.ApagarPlaylist -> AlertDialog(
             fechar,
@@ -91,12 +108,12 @@ fun Folhas(nav: Navegador) {
                 TextButton({
                     fechar()
                     if (nav.pilha.lastOrNull() == Destino.DaPlaylist(f.playlist.id)) nav.voltar()
-                    escopo.launch { app.biblioteca.apagarPlaylist(f.playlist.id) }
+                    escopo.launch { app.biblioteca.apagarPlaylist(f.playlist) }
                 }) { Text(stringResource(R.string.apagar)) }
             },
             dismissButton = { TextButton(fechar) { Text(stringResource(R.string.cancelar)) } },
             title = { Text(stringResource(R.string.apagar_playlist, f.playlist.nome)) },
-            text = { Text(stringResource(R.string.apagar_playlist_texto)) },
+            text = { Text(stringResource(if (f.playlist.doServidor) R.string.apagar_playlist_servidor else R.string.apagar_playlist_texto)) },
         )
     }
 }
@@ -114,7 +131,7 @@ private fun MenuDaFaixa(nav: Navegador, f: Folha.DaFaixa, escopo: CoroutineScope
     val app = lembrarApp()
     val faixa = f.faixa
     val favoritas by app.biblioteca.favoritas.collectAsStateWithLifecycle()
-    val favorita = faixa.caminho in favoritas
+    val favorita = faixa.chave in favoritas
     Column(Modifier.verticalScroll(rememberScrollState())) {
         Row(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Miniatura(faixa, Modifier.size(52.dp))
@@ -128,13 +145,14 @@ private fun MenuDaFaixa(nav: Navegador, f: Folha.DaFaixa, escopo: CoroutineScope
         LinhaDeMenu(Icones.adicionar, stringResource(R.string.adicionar_playlist)) { nav.folha = Folha.EscolherPlaylist(listOf(faixa)) }
         LinhaDeMenu(if (favorita) Icones.estrela else Icones.estrelaVazia, stringResource(if (favorita) R.string.tirar_favorita else R.string.favoritar)) {
             nav.folha = null
-            escopo.launch { app.biblioteca.favoritar(faixa, !favorita) }
+            app.biblioteca.favoritar(faixa, !favorita)
         }
-        if (faixa.album != null) LinhaDeMenu(Icones.disco, stringResource(R.string.ir_album), detalhe = faixa.album) { nav.abrir(Destino.DoAlbum(faixa.albumId)) }
+        LinhasDeDownload(nav, listOf(faixa), recado)
+        if (faixa.album != null) LinhaDeMenu(Icones.disco, stringResource(R.string.ir_album), detalhe = faixa.album) { nav.abrir(Destino.DoAlbum(faixa.albumChave)) }
         if (faixa.artista != null) LinhaDeMenu(Icones.pessoa, stringResource(R.string.ir_artista), detalhe = faixa.artista) { nav.abrir(Destino.DoArtista(faixa.artista)) }
-        if (f.playlist != null) LinhaDeMenu(Icones.fechar, stringResource(R.string.tirar_playlist)) {
+        if (f.playlist?.soLeitura == false) LinhaDeMenu(Icones.fechar, stringResource(R.string.tirar_playlist)) {
             nav.folha = null
-            escopo.launch { app.biblioteca.definirFaixas(f.playlist.id, f.playlist.caminhos - faixa.caminho) }
+            escopo.launch { app.biblioteca.tirar(f.playlist, faixa) }
         }
     }
 }
@@ -147,10 +165,33 @@ private fun MenuDoGrupo(nav: Navegador, f: Folha.DoGrupo, recado: (Int) -> Unit)
         LinhaDeMenu(Icones.aSeguir, stringResource(R.string.tocar_a_seguir)) { tocador.tocarASeguir(f.faixas); nav.folha = null; recado(R.string.vai_tocar_a_seguir) }
         LinhaDeMenu(Icones.fila, stringResource(R.string.por_na_fila)) { tocador.porNaFila(f.faixas); nav.folha = null; recado(R.string.posta_na_fila) }
         LinhaDeMenu(Icones.adicionar, stringResource(R.string.adicionar_playlist)) { nav.folha = Folha.EscolherPlaylist(f.faixas) }
+        LinhasDeDownload(nav, f.faixas, recado)
     }
-    if (f.playlist != null) {
+    if (f.playlist?.soLeitura == false) {
         LinhaDeMenu(Icones.lapis, stringResource(R.string.renomear)) { nav.folha = Folha.RenomearPlaylist(f.playlist) }
         LinhaDeMenu(Icones.lixo, stringResource(R.string.apagar)) { nav.folha = Folha.ApagarPlaylist(f.playlist) }
+    }
+}
+
+/** Guardar no celular o que só está no servidor, ou tirar o que foi guardado. */
+@Composable
+private fun LinhasDeDownload(nav: Navegador, faixas: List<Faixa>, recado: (Int) -> Unit) {
+    val app = lembrarApp()
+    val guardadas by app.armazem.guardadas.collectAsStateWithLifecycle()
+    val ids = faixas.filter { !it.noCelular }.mapNotNull { it.remota?.id }
+    if (ids.isEmpty()) return
+    val fixadas = ids.filter { guardadas[it]?.fixada == true }
+    if (fixadas.size < ids.size) LinhaDeMenu(Icones.baixada, stringResource(R.string.baixar)) {
+        nav.folha = null
+        app.escopo.launch {
+            app.armazem.fixar(ids)
+            ServicoDownloads.comecar(app)
+            recado(R.string.baixando)
+        }
+    }
+    if (fixadas.isNotEmpty()) LinhaDeMenu(Icones.lixo, stringResource(R.string.tirar_download)) {
+        nav.folha = null
+        app.escopo.launch { app.armazem.tirar(fixadas) }
     }
 }
 
@@ -161,10 +202,18 @@ private fun EscolherPlaylist(nav: Navegador, faixas: List<Faixa>, escopo: Corout
     Text(stringResource(R.string.adicionar_playlist), Modifier.padding(start = 24.dp, bottom = 8.dp), style = TituloSecao)
     LazyColumn {
         item { LinhaDeMenu(Icones.adicionar, stringResource(R.string.nova_playlist), cor = MaterialTheme.colorScheme.primary) { nav.folha = Folha.NovaPlaylist(faixas) } }
-        items(playlists, key = { it.id }) { p ->
-            LinhaDeMenu(Icones.ordem, p.nome) {
+        items(playlists.filterNot { it.soLeitura }, key = { it.id }) { p ->
+            LinhaDeMenu(Icones.ordem, p.nome, detalhe = if (p.doServidor) stringResource(R.string.no_servidor) else null) {
                 nav.folha = null
-                escopo.launch { recado(if (app.biblioteca.adicionar(p.id, faixas)) R.string.adicionada_playlist else R.string.ja_na_playlist) }
+                escopo.launch { 
+                    recado(
+                        when (app.biblioteca.adicionar(p, faixas)) {
+                            Adicao.FEITA -> R.string.adicionada_playlist
+                            Adicao.JA_ESTAVA -> R.string.ja_na_playlist
+                            Adicao.SO_NO_CELULAR -> R.string.so_no_celular
+                        },
+                    )
+                }
             }
         }
     }
@@ -221,18 +270,30 @@ private fun Dormir(fechar: () -> Unit) {
 }
 
 @Composable
-private fun DialogoDeNome(titulo: Int, inicial: String, confirmar: Int, fechar: () -> Unit, aoConfirmar: (String) -> Unit) {
+private fun DialogoDeNome(titulo: Int, inicial: String, confirmar: Int, fechar: () -> Unit, comServidor: Boolean = false, aoConfirmar: (nome: String, noServidor: Boolean) -> Unit) {
     var texto by remember { mutableStateOf(TextFieldValue(inicial, TextRange(0, inicial.length))) }
+    var noServidor by remember { mutableStateOf(false) }
     val foco = remember { FocusRequester() }
     LaunchedEffect(Unit) { foco.requestFocus() }
     AlertDialog(
         fechar,
         confirmButton = {
-            TextButton({ fechar(); aoConfirmar(texto.text.trim()) }, enabled = texto.text.isNotBlank()) { Text(stringResource(confirmar)) }
+            TextButton({ fechar(); aoConfirmar(texto.text.trim(), noServidor) }, enabled = texto.text.isNotBlank()) { Text(stringResource(confirmar)) }
         },
         dismissButton = { TextButton(fechar) { Text(stringResource(R.string.cancelar)) } },
         title = { Text(stringResource(titulo)) },
-        text = { OutlinedTextField(texto, { texto = it }, Modifier.focusRequester(foco), singleLine = true, label = { Text(stringResource(R.string.nome)) }) },
+        text = {
+            Column {
+                OutlinedTextField(texto, { texto = it }, Modifier.focusRequester(foco), singleLine = true, label = { Text(stringResource(R.string.nome)) })
+                if (comServidor) Row(
+                    Modifier.fillMaxWidth().toggleable(noServidor, role = Role.Switch) { noServidor = it }.padding(vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(stringResource(R.string.guardar_no_servidor), Modifier.weight(1f).padding(end = 12.dp))
+                    Switch(noServidor, null)
+                }
+            }
+        },
     )
 }
 

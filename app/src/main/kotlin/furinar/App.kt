@@ -7,7 +7,12 @@ import coil3.SingletonImageLoader
 import furinar.biblioteca.Banco
 import furinar.biblioteca.Biblioteca
 import furinar.biblioteca.Ordenadas
+import furinar.biblioteca.limparCapas
 import furinar.letras.Letras
+import furinar.servidor.Armazem
+import furinar.servidor.BancoServidor
+import furinar.servidor.Rede
+import furinar.servidor.Servidor
 import furinar.som.LeitorDeMare
 import furinar.som.Tocador
 import furinar.telas.Artes
@@ -16,22 +21,40 @@ import furinar.telas.carregadorDeCapas
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Um de cada por processo; a tela e o serviço de música usam os mesmos. */
 class App : Application(), SingletonImageLoader.Factory {
     val escopo = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val preferencias by lazy { Preferencias(this) }
+    val rede by lazy { Rede(this) }
     val banco by lazy { Banco(this) }
-    val biblioteca by lazy { Biblioteca(this, banco, preferencias, escopo) }
-    val ordenadas by lazy { Ordenadas(biblioteca, preferencias, escopo) }
-    val tocador by lazy { Tocador(this, biblioteca, banco, preferencias, escopo) }
-    val mares by lazy { LeitorDeMare(this, banco) }
-    val letras by lazy { Letras(this, banco, preferencias) }
+    private val bancoServidor by lazy { BancoServidor(this) }
+    val servidor by lazy { Servidor(this, bancoServidor, rede, escopo) }
+    val armazem by lazy { Armazem(this, bancoServidor, preferencias, rede, escopo, servidor::cliente) }
+    val biblioteca by lazy { Biblioteca(this, banco, servidor, preferencias, escopo) }
+    val ordenadas by lazy { Ordenadas(biblioteca, armazem, preferencias, escopo) }
+    val tocador by lazy { Tocador(this, biblioteca, banco, preferencias, armazem, escopo, Escutas(biblioteca, servidor, preferencias)) }
+    val mares by lazy { LeitorDeMare(this, banco, armazem) }
+    val letras by lazy { Letras(this, banco, preferencias, servidor) }
     /** Aqui, e não na tela, para continuar no mesmo lugar quando o Android a recria. */
     val navegador by lazy { Navegador() }
     val artes by lazy { Artes(this) }
 
     override fun newImageLoader(context: PlatformContext) = carregadorDeCapas(this)
+
+    /** Sai da conta e apaga tudo o que veio dela. Nada muda no servidor. */
+    suspend fun sairDoServidor() {
+        armazem.apagarTudo()
+        servidor.sair()
+        withContext(Dispatchers.IO) { limparCapas(this@App, tudo = true) }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        escopo.launch(Dispatchers.IO) { limparCapas(this@App) }
+    }
 }
 
 val Context.app: App get() = applicationContext as App

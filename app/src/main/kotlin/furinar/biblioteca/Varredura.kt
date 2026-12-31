@@ -1,5 +1,6 @@
 package furinar.biblioteca
 
+import android.content.ContentUris
 import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.provider.MediaStore
@@ -29,13 +30,13 @@ fun lerMusicas(contexto: Context, excluidas: Set<String>): List<Faixa> {
             if (excluidas.any { caminho.startsWith("$it/") }) continue
             val pasta = caminho.substringBeforeLast('/').substringAfterLast('/')
             lista += Faixa(
-                id = c.getLong(0),
-                caminho = caminho,
+                chave = caminho,
+                uri = ContentUris.withAppendedId(Media.EXTERNAL_CONTENT_URI, c.getLong(0)),
                 titulo = texto(2) ?: caminho.substringAfterLast('/').substringBeforeLast('.'),
                 artista = texto(3),
                 // Sem etiqueta, o Android usa o nome da pasta como álbum
                 album = texto(4)?.takeUnless { it == pasta && texto(3) == null },
-                albumId = c.getLong(5),
+                albumChave = "cel:${c.getLong(5)}",
                 numero = c.getInt(6),
                 ano = c.getInt(7),
                 duracaoMs = c.getLong(8),
@@ -44,7 +45,7 @@ fun lerMusicas(contexto: Context, excluidas: Set<String>): List<Faixa> {
             )
         }
     }
-    return lista.sortedWith(compareBy({ furinar.nucleo.normalizarBusca(it.titulo) }, { it.caminho }))
+    return lista.sortedWith(compareBy({ furinar.nucleo.normalizarBusca(it.titulo) }, { it.chave }))
 }
 
 /** O ano que está no arquivo, ou 0. Bloqueia. */
@@ -61,15 +62,15 @@ fun lerAno(contexto: Context, faixa: Faixa): Int = runCatching {
 }.getOrDefault(0)
 
 fun agruparAlbuns(faixas: List<Faixa>): List<Album> =
-    faixas.filter { it.album != null }.groupBy { it.albumId }.map { (id, grupo) ->
+    faixas.filter { it.album != null }.groupBy { it.albumChave }.map { (chave, grupo) ->
         val artistas = grupo.mapNotNull { it.artista }.distinct()
         Album(
-            id = id,
+            chave = chave,
             nome = grupo[0].album!!,
             // Vários artistas: a tela mostra isso no idioma dela
             artista = artistas.singleOrNull(),
             ano = grupo.maxOf { it.ano },
-            faixas = grupo.sortedWith(compareBy({ it.numero }, { it.caminho })),
+            faixas = grupo.sortedWith(compareBy({ it.numero }, { it.chave })),
         )
     }.sortedBy { it.busca }
 
@@ -78,6 +79,5 @@ fun agruparArtistas(faixas: List<Faixa>): List<Artista> =
         Artista(
             nome = nome,
             faixas = grupo.sortedWith(compareBy({ -it.ano }, { it.album.orEmpty() }, { it.numero })),
-            albuns = grupo.filter { it.album != null }.distinctBy { it.albumId }.size,
         )
     }.sortedBy { it.busca }

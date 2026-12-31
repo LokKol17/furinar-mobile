@@ -47,6 +47,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import furinar.R
 import furinar.app
+import furinar.servidor.ServicoDownloads
 import furinar.som.Aviso
 import kotlinx.coroutines.launch
 
@@ -85,20 +86,26 @@ private fun Raiz(nav: Navegador) {
     val recursos = LocalResources.current
     val estado by app.tocador.estado.collectAsStateWithLifecycle()
     val arte by produceState(Arte.padrao, estado.faixa) { value = app.artes.de(estado.faixa) }
-    var permitido by remember { mutableStateOf(contexto.podeLerMusicas()) }
+    val conta by app.servidor.conta.collectAsStateWithLifecycle()
 
     // A permissão pode mudar nas configurações do Android
     LifecycleResumeEffect(Unit) {
-        permitido = contexto.podeLerMusicas()
+        nav.permitido = contexto.podeLerMusicas()
+        app.servidor.sincronizar(forcar = false)
+        ServicoDownloads.comecar(app)
         onPauseOrDispose { }
     }
-    LaunchedEffect(permitido) { if (permitido) app.biblioteca.atualizar() }
+    LaunchedEffect(nav.permitido, conta != null) {
+        if (nav.permitido) app.biblioteca.atualizar() else if (conta != null) app.biblioteca.semCelular()
+    }
     LaunchedEffect(Unit) {
         app.tocador.avisos.collect {
             val texto =
                 when (it) {
                     is Aviso.NaoTocou -> recursos.getString(R.string.nao_tocou, it.titulo)
                     Aviso.Desistiu -> recursos.getString(R.string.desistiu)
+                    Aviso.SemRede -> recursos.getString(R.string.sem_rede)
+                    Aviso.SemLogin -> recursos.getString(R.string.erro_login)
                 }
             launch { nav.recado(texto) }
         }
@@ -107,11 +114,11 @@ private fun Raiz(nav: Navegador) {
     Tema(arte.paleta) {
         val cores = LocalCores.current
         Box(Modifier.fillMaxSize().drawBehind { drawRect(cores.fundo) }) {
-            if (!permitido) {
-                PrimeiraVez { permitido = contexto.podeLerMusicas() }
+            BackHandler(nav.podeVoltar) { nav.voltar() }
+            if (!nav.permitido && conta == null) {
+                if (nav.pilha.lastOrNull() == Destino.Servidor) TelaServidor(nav) else PrimeiraVez(nav)
                 return@Box
             }
-            BackHandler(nav.podeVoltar) { nav.voltar() }
             Column(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f).fillMaxWidth()) { Conteudo(nav) }
                 if (estado.faixa != null) MiniPlayer(nav, estado)
@@ -147,11 +154,13 @@ private fun Conteudo(nav: Navegador) {
                     Aba.BUSCAR -> TelaBusca(nav)
                 }
                 Destino.Configuracoes -> TelaConfiguracoes(nav)
+                Destino.Servidor -> TelaServidor(nav)
+                Destino.Permissao -> PrimeiraVez(nav)
                 else -> TelaGrupo(nav, destino)
             }
         }
     }
 }
 
-private fun android.content.Context.podeLerMusicas() =
+fun android.content.Context.podeLerMusicas() =
     ContextCompat.checkSelfPermission(this, PERMISSAO_MUSICA) == PackageManager.PERMISSION_GRANTED

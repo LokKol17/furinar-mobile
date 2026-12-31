@@ -11,6 +11,7 @@ import furinar.nucleo.Letra
 import furinar.nucleo.Registro
 import furinar.nucleo.letraDoTexto
 import furinar.nucleo.melhorRegistro
+import furinar.servidor.Servidor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
@@ -36,16 +37,33 @@ private const val LRCLIB_APP_ID = "OMAoepojsRInoduknAs23Vl9IK2s9kW46Zr2v3RpmCg"
 private const val TAMANHO_MAXIMO = 1 shl 20
 private val validadeDoNaoTem = TimeUnit.DAYS.toMillis(7)
 
-/** Procura a letra: `.lrc` ao lado, dentro do arquivo, guardada, LRCLIB. */
-class Letras(private val contexto: Context, private val banco: Banco, private val preferencias: Preferencias) {
+/** Procura a letra: `.lrc` ao lado, dentro do arquivo, guardada, servidor, LRCLIB. */
+class Letras(
+    private val contexto: Context,
+    private val banco: Banco,
+    private val preferencias: Preferencias,
+    private val servidor: Servidor,
+) {
 
     suspend fun buscar(faixa: Faixa, embutida: String?): Resposta {
         val local = withContext(Dispatchers.IO) { arquivoAoLado(faixa) }?.let(::letraDoTexto)
             ?: embutida?.let(::letraDoTexto)
         if (local != null) return Resposta.Achou(local)
 
-        val guardada = withContext(Dispatchers.IO) { banco.letra(faixa.caminho) }
+        val guardada = withContext(Dispatchers.IO) { banco.letra(faixa.chave) }
         guardada?.first?.let(::letraDoTexto)?.let { return Resposta.Achou(it) }
+        if (faixa.remota != null) {
+            val dele = try {
+                runInterruptible(Dispatchers.IO) { servidor.cliente()?.letra(faixa.remota.id) }
+            } catch (_: IOException) {
+                null // o LRCLIB ainda pode ter
+            }
+            val letra = dele?.let(::letraDoTexto)
+            if (letra != null) {
+                withContext(Dispatchers.IO) { banco.guardarLetra(faixa.chave, dele) }
+                return Resposta.Achou(letra)
+            }
+        }
         if (!preferencias.letrasDaInternet.valor) return Resposta.NaoTem
         if (guardada != null && System.currentTimeMillis() - guardada.second < validadeDoNaoTem) return Resposta.NaoTem
 
@@ -54,7 +72,7 @@ class Letras(private val contexto: Context, private val banco: Banco, private va
         } catch (_: IOException) {
             return Resposta.SemRede
         }
-        withContext(Dispatchers.IO) { banco.guardarLetra(faixa.caminho, texto) }
+        withContext(Dispatchers.IO) { banco.guardarLetra(faixa.chave, texto) }
         return texto?.let(::letraDoTexto)?.let { Resposta.Achou(it) } ?: Resposta.NaoTem
     }
 
@@ -65,8 +83,9 @@ class Letras(private val contexto: Context, private val banco: Banco, private va
      */
     private fun arquivoAoLado(faixa: Faixa): String? {
         val pasta = preferencias.pastaDeLetras.valor.ifEmpty { return null }
+        if (!faixa.noCelular || faixa.video) return null
         return runCatching {
-            val partes = faixa.caminho.removePrefix("/storage/").split('/', limit = if ("/emulated/" in faixa.caminho) 3 else 2)
+            val partes = faixa.chave.removePrefix("/storage/").split('/', limit = if ("/emulated/" in faixa.chave) 3 else 2)
             val volume = if (partes[0] == "emulated") "primary" else partes[0]
             val documento = "$volume:${partes.last().substringBeforeLast('.')}.lrc"
             val uri = DocumentsContract.buildDocumentUriUsingTree(Uri.parse(pasta), documento)

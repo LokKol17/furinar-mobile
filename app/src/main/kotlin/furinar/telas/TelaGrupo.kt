@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,7 +39,9 @@ import furinar.R
 import furinar.biblioteca.Album
 import furinar.biblioteca.Faixa
 import furinar.biblioteca.Playlist
+import furinar.biblioteca.chaveDoServidor
 import furinar.nucleo.formatarTempo
+import furinar.servidor.ServicoDownloads
 
 private const val MAIS_TOCADAS = 100
 
@@ -61,6 +64,7 @@ fun TelaGrupo(nav: Navegador, destino: Destino) {
     val grupo = montar(destino)
     val estado by app.tocador.estado.collectAsStateWithLifecycle()
     val favoritas by app.biblioteca.favoritas.collectAsStateWithLifecycle()
+    val guardadas by app.armazem.guardadas.collectAsStateWithLifecycle()
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).height(52.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -77,18 +81,19 @@ fun TelaGrupo(nav: Navegador, destino: Destino) {
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
             item(key = "topo") { Cabecalho(grupo) }
+            if (destino == Destino.Baixadas) item(key = "andamento") { Baixando() }
             if (grupo.albuns.isNotEmpty()) item(key = "albuns") {
                 LazyRow(
                     Modifier.padding(top = 4.dp, bottom = 12.dp),
                     contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) { items(grupo.albuns, key = { it.id }) { CartaoDeAlbum(it, Modifier.width(132.dp)) { nav.abrir(Destino.DoAlbum(it.id)) } } }
+                ) { items(grupo.albuns, key = { it.chave }) { CartaoDeAlbum(it, Modifier.width(132.dp)) { nav.abrir(Destino.DoAlbum(it.chave)) } } }
             }
             if (grupo.faixas.isEmpty() && grupo.vazio != null) item(key = "vazio") {
                 Vazio(stringResource(grupo.vazio.first), stringResource(grupo.vazio.second))
             }
-            itemsIndexed(grupo.faixas, key = { _, f -> f.id }, contentType = { _, _ -> 1 }) { i, f ->
+            itemsIndexed(grupo.faixas, key = { _, f -> f.chave }, contentType = { _, _ -> 1 }) { i, f ->
                 LinhaDeFaixa(
-                    f, atual = f.id == estado.faixa?.id, favorita = f.caminho in favoritas,
+                    f, atual = f.chave == estado.faixa?.chave, favorita = f.chave in favoritas, guardadas = guardadas,
                     aoTocar = { app.tocador.tocar(grupo.faixas, i) }, aoMenu = { nav.folha = Folha.DaFaixa(f, grupo.playlist) },
                     numero = if (grupo.numerada) (f.numero % 1000).takeIf { it > 0 }?.toString() ?: "" else null,
                 )
@@ -103,7 +108,7 @@ private fun montar(destino: Destino): Grupo? {
     return when (destino) {
         is Destino.DoAlbum -> {
             val albuns by b.albuns.collectAsStateWithLifecycle()
-            val a = remember(albuns, destino) { albuns.find { it.id == destino.id } } ?: return null
+            val a = remember(albuns, destino) { albuns.find { it.chave == destino.chave } } ?: return null
             Grupo(a.nome, a.artista ?: stringResource(R.string.varios_artistas), a.faixas, numerada = true)
         }
         is Destino.DoArtista -> {
@@ -111,41 +116,62 @@ private fun montar(destino: Destino): Grupo? {
             val albuns by b.albuns.collectAsStateWithLifecycle()
             val a = remember(artistas, destino) { artistas.find { it.nome == destino.nome } } ?: return null
             val dele = remember(albuns, a) {
-                val ids = a.faixas.mapTo(HashSet()) { it.albumId }
-                albuns.filter { it.id in ids }.sortedByDescending { it.ano }
+                val ids = a.faixas.mapTo(HashSet()) { it.albumChave }
+                albuns.filter { it.chave in ids }.sortedByDescending { it.ano }
             }
             Grupo(a.nome, null, a.faixas, albuns = dele)
         }
         is Destino.DaPlaylist -> {
             val playlists by b.playlists.collectAsStateWithLifecycle()
-            val porCaminho by b.porCaminho.collectAsStateWithLifecycle()
+            val porChave by b.porChave.collectAsStateWithLifecycle()
             val p = remember(playlists, destino) { playlists.find { it.id == destino.id } } ?: return null
             Grupo(
-                p.nome, null, remember(p, porCaminho) { p.caminhos.mapNotNull(porCaminho::get) }, playlist = p,
+                p.nome, null, remember(p, porChave) { p.chaves.mapNotNull(porChave::get) }, playlist = p,
                 vazio = R.string.playlist_vazia to R.string.playlist_vazia_dica,
             )
         }
         Destino.Favoritas -> {
             val favoritas by b.favoritas.collectAsStateWithLifecycle()
-            val porCaminho by b.porCaminho.collectAsStateWithLifecycle()
+            val porChave by b.porChave.collectAsStateWithLifecycle()
             Grupo(
-                stringResource(R.string.favoritas), null, remember(favoritas, porCaminho) { favoritas.mapNotNull(porCaminho::get) },
+                stringResource(R.string.favoritas), null, remember(favoritas, porChave) { favoritas.mapNotNull(porChave::get) },
                 Icones.estrela, Ouro, vazio = R.string.sem_favoritas to R.string.sem_favoritas_dica,
             )
         }
         Destino.MaisTocadas -> {
             val escutas by b.escutas.collectAsStateWithLifecycle()
-            val porCaminho by b.porCaminho.collectAsStateWithLifecycle()
+            val porChave by b.porChave.collectAsStateWithLifecycle()
             Grupo(
                 stringResource(R.string.mais_tocadas), null,
-                remember(escutas, porCaminho) {
+                remember(escutas, porChave) {
                     escutas.entries.sortedWith(compareBy({ -it.value.vezes }, { -it.value.ultima }))
-                        .asSequence().mapNotNull { porCaminho[it.key] }.take(MAIS_TOCADAS).toList()
+                        .asSequence().mapNotNull { porChave[it.key] }.take(MAIS_TOCADAS).toList()
                 },
                 Icones.onda, vazio = R.string.sem_escutas to R.string.sem_escutas_dica,
             )
         }
-        Destino.Configuracoes -> null
+        Destino.Baixadas -> {
+            val guardadas by lembrarApp().armazem.guardadas.collectAsStateWithLifecycle()
+            val porChave by b.porChave.collectAsStateWithLifecycle()
+            val ids = remember(guardadas) { guardadas.filterValues { it.fixada }.keys }
+            Grupo(
+                stringResource(R.string.baixadas), null,
+                remember(ids, porChave) { ids.mapNotNull { porChave[chaveDoServidor(it)] }.sortedWith(compareBy({ it.artista.orEmpty() }, { it.album.orEmpty() }, { it.numero })) },
+                Icones.baixada, vazio = R.string.sem_baixadas to R.string.sem_baixadas_dica,
+            )
+        }
+        Destino.Configuracoes, Destino.Servidor, Destino.Permissao -> null
+    }
+}
+
+/** O download que está andando, com o quanto falta. */
+@Composable
+private fun Baixando() {
+    val andamento by ServicoDownloads.andamento.collectAsStateWithLifecycle()
+    val a = andamento ?: return
+    Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 14.dp)) {
+        Text(stringResource(R.string.baixando_n, a.feitas + 1, a.total) + ": " + a.titulo, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        LinearProgressIndicator({ a.fracao }, Modifier.fillMaxWidth().padding(top = 8.dp), drawStopIndicator = {})
     }
 }
 

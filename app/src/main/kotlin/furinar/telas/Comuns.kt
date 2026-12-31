@@ -48,6 +48,7 @@ import furinar.R
 import furinar.app
 import furinar.biblioteca.Faixa
 import furinar.nucleo.formatarTempo
+import furinar.servidor.Guardada
 import furinar.som.Tocador
 import kotlinx.coroutines.delay
 
@@ -109,6 +110,7 @@ fun LinhaDeFaixa(
     aoMenu: () -> Unit,
     modifier: Modifier = Modifier,
     numero: String? = null,
+    guardadas: Map<String, Guardada> = emptyMap(),
 ) {
     val esquema = MaterialTheme.colorScheme
     val suave = esquema.onSurfaceVariant
@@ -136,6 +138,14 @@ fun LinhaDeFaixa(
             Text(
                 faixa.artista ?: stringResource(R.string.artista_desconhecido),
                 maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.5.sp, color = suave,
+            )
+        }
+        if (!faixa.noCelular) {
+            // Se toca sem internet ou não
+            val aqui = guardadas[faixa.remota?.id]?.completa == true
+            Icon(
+                if (aqui) Icones.baixada else Icones.nuvem, stringResource(if (aqui) R.string.guardada_aqui else R.string.no_servidor),
+                Modifier.padding(start = 10.dp).size(16.dp), tint = suave.copy(alpha = .8f),
             )
         }
         if (favorita) Icon(Icones.estrela, stringResource(R.string.favorita), Modifier.padding(start = 10.dp).size(17.dp), tint = Ouro)

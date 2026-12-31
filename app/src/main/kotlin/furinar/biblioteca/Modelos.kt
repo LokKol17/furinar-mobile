@@ -1,23 +1,31 @@
 package furinar.biblioteca
 
-import android.content.ContentUris
 import android.net.Uri
-import android.provider.MediaStore
 import androidx.compose.runtime.Immutable
 import furinar.nucleo.normalizarBusca
 
-/**
- * Uma música do celular. O `id` é do Android e muda se o índice dele for
- * refeito; o que o Furinar guarda (favorita, contagem, playlist) usa o caminho.
- */
+private const val DO_SERVIDOR = "srv:"
+
+/** A chave de uma faixa ou playlist do servidor. */
+fun chaveDoServidor(id: String) = DO_SERVIDOR + id
+
+/** O que o Furinar sabe de uma faixa que está no servidor. */
+@Immutable
+data class Remota(val id: String, val tamanho: Long, val capa: String?, val ganho: Float?)
+
+/** Uma música (ou vídeo), do celular ou do servidor. */
 @Immutable
 data class Faixa(
-    val id: Long,
-    val caminho: String,
+    /**
+     * O que o Furinar usa para guardar favorita, contagem e playlist: o caminho
+     * do arquivo, ou `srv:<id>`. O id do Android muda se o índice dele for refeito.
+     */
+    val chave: String,
+    val uri: Uri,
     val titulo: String,
     val artista: String?,
     val album: String?,
-    val albumId: Long,
+    val albumChave: String,
     /** Disco × 1000 + número. */
     val numero: Int,
     val ano: Int,
@@ -25,27 +33,38 @@ data class Faixa(
     /** Em segundos, como o Android guarda. */
     val adicionada: Long,
     val modificada: Long,
+    /** Se também está no servidor; numa faixa só do servidor, sempre. */
+    val remota: Remota? = null,
+    val video: Boolean = false,
 ) {
-    val uri: Uri get() = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
-    val pasta: String get() = caminho.substringBeforeLast('/', "")
+    val noCelular get() = !chave.startsWith(DO_SERVIDOR)
+    val pasta: String get() = chave.substringBeforeLast('/', "")
     val busca: String by lazy(LazyThreadSafetyMode.PUBLICATION) {
         normalizarBusca("$titulo ${artista.orEmpty()} ${album.orEmpty()}")
     }
 }
 
 @Immutable
-data class Album(val id: Long, val nome: String, val artista: String?, val ano: Int, val faixas: List<Faixa>) {
+data class Album(val chave: String, val nome: String, val artista: String?, val ano: Int, val faixas: List<Faixa>) {
     val busca: String by lazy(LazyThreadSafetyMode.PUBLICATION) { normalizarBusca("$nome ${artista.orEmpty()}") }
 }
 
 @Immutable
-data class Artista(val nome: String, val faixas: List<Faixa>, val albuns: Int) {
+data class Artista(val nome: String, val faixas: List<Faixa>) {
     val busca: String by lazy(LazyThreadSafetyMode.PUBLICATION) { normalizarBusca(nome) }
 }
 
+/** `loc:<número>` para as do celular, `srv:<id>` para as do servidor. */
 @Immutable
-data class Playlist(val id: Long, val nome: String, val caminhos: List<String>)
+data class Playlist(val id: String, val nome: String, val chaves: List<String>, val soLeitura: Boolean = false) {
+    val doServidor get() = id.startsWith(DO_SERVIDOR)
+}
 
 /** Quantas vezes tocou e quando foi a última (em milissegundos). */
 @Immutable
 data class Escuta(val vezes: Int, val ultima: Long)
+
+/** Ao pôr faixas numa playlist. */
+enum class Adicao { FEITA, JA_ESTAVA, SO_NO_CELULAR }
+
+enum class Origem { TUDO, CELULAR, SERVIDOR }

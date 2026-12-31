@@ -9,18 +9,20 @@ import android.os.Process
 import furinar.biblioteca.Banco
 import furinar.biblioteca.Faixa
 import furinar.nucleo.Medidor
+import furinar.servidor.Armazem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.concurrent.Executors
 
 private const val DURACAO_MAXIMA_MS = 20 * 60_000L
 private const val ESPERA_US = 10_000L
 
 /** Mede o volume da música inteira para a barra Maré. Uma por vez, sem pressa, e uma vez só por faixa. */
-class LeitorDeMare(private val contexto: Context, private val banco: Banco) {
+class LeitorDeMare(private val contexto: Context, private val banco: Banco, private val armazem: Armazem) {
     private val fio = Executors.newSingleThreadExecutor { trabalho ->
         Thread({
             Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
@@ -28,13 +30,14 @@ class LeitorDeMare(private val contexto: Context, private val banco: Banco) {
         }, "mare")
     }.asCoroutineDispatcher()
 
-    /** O desenho (0 a 1), ou `null` se a faixa não tem um. */
+    /** O desenho (0 a 1), ou `null` se a faixa não tem um ou ainda não chegou inteira do servidor. */
     suspend fun ler(faixa: Faixa): FloatArray? = withContext(fio) {
-        if (faixa.duracaoMs > DURACAO_MAXIMA_MS) return@withContext null
+        if (faixa.duracaoMs > DURACAO_MAXIMA_MS || faixa.video) return@withContext null
         val guardada = banco.mare(faixa)
         if (guardada != null) return@withContext guardada.takeIf { it.isNotEmpty() }
+        val arquivo = if (faixa.noCelular) null else armazem.completo(faixa.remota!!.id) ?: return@withContext null
         val nova = try {
-            medir(faixa)
+            medir(faixa, arquivo)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -44,11 +47,11 @@ class LeitorDeMare(private val contexto: Context, private val banco: Banco) {
         nova
     }
 
-    private fun CoroutineScope.medir(faixa: Faixa): FloatArray? {
+    private fun CoroutineScope.medir(faixa: Faixa, arquivo: File?): FloatArray? {
         val extrator = MediaExtractor()
         var codec: MediaCodec? = null
         try {
-            extrator.setDataSource(contexto, faixa.uri, null)
+            if (arquivo != null) extrator.setDataSource(arquivo.path) else extrator.setDataSource(contexto, faixa.uri, null)
             val trilha = (0 until extrator.trackCount).firstOrNull {
                 extrator.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
             } ?: return null

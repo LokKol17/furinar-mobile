@@ -6,48 +6,83 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
 import furinar.Preferencias
+import furinar.nucleo.FaixaRemota
+import furinar.nucleo.Ficha
+import furinar.nucleo.casar
+import furinar.nucleo.normalizarBusca
+import furinar.servidor.Servidor
+import furinar.servidor.uriDoServidor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-/** As músicas do celular e o que o usuário fez com elas. */
+/** As músicas do celular e do servidor numa lista só, e o que o usuário fez com elas. */
 class Biblioteca(
     private val contexto: Context,
     private val banco: Banco,
+    private val servidor: Servidor,
     private val preferencias: Preferencias,
     private val escopo: CoroutineScope,
 ) {
-    private val _faixas = MutableStateFlow<List<Faixa>?>(null)
-    /** `null` enquanto a primeira leitura não terminou (ou falta a permissão). */
-    val faixas: StateFlow<List<Faixa>?> = _faixas.asStateFlow()
+    private val doCelular = MutableStateFlow<List<Faixa>?>(null)
 
-    val porCaminho: StateFlow<Map<String, Faixa>> = derivar(emptyMap()) { l -> l.associateBy { it.caminho } }
-    val albuns: StateFlow<List<Album>> = derivar(emptyList(), ::agruparAlbuns)
-    val artistas: StateFlow<List<Artista>> = derivar(emptyList(), ::agruparArtistas)
+    /** `null` enquanto a primeira leitura não terminou. */
+    val faixas: StateFlow<List<Faixa>?> = combine(doCelular, servidor.faixas) { celular, remotas ->
+        if (celular == null || remotas == null) null else juntar(celular, remotas)
+    }.preparar(null)
 
-    private val _favoritas = MutableStateFlow<Set<String>>(emptySet())
-    /** Caminhos, da favorita mais nova para a mais antiga. */
-    val favoritas: StateFlow<Set<String>> = _favoritas.asStateFlow()
+    /** Uma faixa que está nos dois lugares responde pelas duas chaves. */
+    val porChave: StateFlow<Map<String, Faixa>> = derivar(emptyMap()) { l ->
+        HashMap<String, Faixa>(l.size * 2).apply {
+            l.forEach { f ->
+                put(f.chave, f)
+                if (f.noCelular && f.remota != null) put(chaveDoServidor(f.remota.id), f)
+            }
+        }
+    }
+    val albuns: StateFlow<List<Album>> = derivar(emptyList(), SharingStarted.Lazily, ::agruparAlbuns)
+    val artistas: StateFlow<List<Artista>> = derivar(emptyList(), SharingStarted.Lazily, ::agruparArtistas)
+
+    private val _favoritas = MutableStateFlow<Map<String, Long>>(emptyMap())
+    /** Chaves, da favorita mais nova para a mais antiga. */
+    val favoritas: StateFlow<Set<String>> = combine(_favoritas, servidor.estrelas, porChave) { minhas, dele, todas ->
+        (minhas.entries.map { it.key to it.value } + dele.entries.map { chaveDoServidor(it.key) to it.value })
+            .sortedByDescending { it.second }.mapTo(LinkedHashSet()) { (c, _) -> todas[c]?.chave ?: c }
+    }.preparar(emptySet())
 
     private val _escutas = MutableStateFlow<Map<String, Escuta>>(emptyMap())
-    val escutas: StateFlow<Map<String, Escuta>> = _escutas.asStateFlow()
+    val escutas: StateFlow<Map<String, Escuta>> = combine(_escutas, porChave) { l, todas ->
+        HashMap<String, Escuta>().apply {
+            l.forEach { (c, e) ->
+                val chave = todas[c]?.chave ?: c
+                val outra = get(chave)
+                put(chave, if (outra == null) e else Escuta(outra.vezes + e.vezes, maxOf(outra.ultima, e.ultima)))
+            }
+        }
+    }.preparar(emptyMap())
 
-    private val _playlists = MutableStateFlow<List<Playlist>>(emptyList())
-    val playlists: StateFlow<List<Playlist>> = _playlists.asStateFlow()
+    private val minhasPlaylists = MutableStateFlow<List<Playlist>>(emptyList())
+    val playlists: StateFlow<List<Playlist>> = combine(minhasPlaylists, servidor.playlists) { minhas, dele ->
+        (minhas + dele.map { p -> Playlist(chaveDoServidor(p.id), p.nome, p.faixas.map(::chaveDoServidor), p.soLeitura) })
+            .sortedBy { normalizarBusca(it.nome) }
+    }.preparar(emptyList())
 
     private val mudancas = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val umaPorVez = Mutex()
@@ -55,9 +90,9 @@ class Biblioteca(
 
     init {
         escopo.launch(Dispatchers.IO) {
-            _favoritas.value = banco.favoritas().toCollection(LinkedHashSet())
+            _favoritas.value = banco.favoritas()
             _escutas.value = banco.escutas()
-            _playlists.value = banco.playlists()
+            minhasPlaylists.value = banco.playlists()
         }
         // Copiar um álbum avisa a cada arquivo: espera sossegar
         @OptIn(FlowPreview::class)
@@ -65,8 +100,16 @@ class Biblioteca(
         escopo.launch { preferencias.pastasExcluidas.fluxo.drop(1).collect { atualizar() } }
     }
 
-    private fun <T> derivar(vazio: T, conta: (List<Faixa>) -> T): StateFlow<T> =
-        _faixas.map { conta(it.orEmpty()) }.flowOn(Dispatchers.Default).stateIn(escopo, SharingStarted.Lazily, vazio)
+    private fun <T> Flow<T>.preparar(vazio: T, quando: SharingStarted = SharingStarted.Eagerly): StateFlow<T> =
+        flowOn(Dispatchers.Default).stateIn(escopo, quando, vazio)
+
+    private fun <T> derivar(vazio: T, quando: SharingStarted = SharingStarted.Eagerly, conta: (List<Faixa>) -> T): StateFlow<T> =
+        faixas.map { conta(it.orEmpty()) }.preparar(vazio, quando)
+
+    /** Sem a permissão das músicas do celular, ficam só as do servidor. */
+    fun semCelular() {
+        if (doCelular.value == null) doCelular.value = emptyList()
+    }
 
     /** Lê o índice do Android. Só chamar com a permissão dada. */
     suspend fun atualizar() = umaPorVez.withLock {
@@ -86,8 +129,10 @@ class Biblioteca(
             runCatching { lerMusicas(contexto, preferencias.pastasExcluidas.valor) }.getOrNull()
         }
         if (lidas != null) {
-            _faixas.value = lidas
+            doCelular.value = lidas
             completarAnos(lidas)
+        } else {
+            semCelular()
         }
     }
 
@@ -97,59 +142,112 @@ class Biblioteca(
      */
     private suspend fun completarAnos(lidas: List<Faixa>) {
         val completas = withContext(Dispatchers.IO) {
-            val semAno = lidas.filter { it.ano == 0 && it.album != null }.groupBy { it.albumId }
+            val semAno = lidas.filter { it.ano == 0 && it.album != null }.groupBy { it.albumChave }
             if (semAno.isEmpty()) return@withContext null
             val guardados = banco.anos()
             val novos = HashMap<String, Int>()
             val porAlbum = semAno.mapValues { (_, faixas) ->
-                val primeira = faixas.minBy { it.caminho }
-                guardados[primeira.caminho] ?: lerAno(contexto, primeira).also { novos[primeira.caminho] = it }
+                val primeira = faixas.minBy { it.chave }
+                guardados[primeira.chave] ?: lerAno(contexto, primeira).also { novos[primeira.chave] = it }
             }
             if (novos.isNotEmpty()) banco.guardarAnos(novos)
-            lidas.map { f -> porAlbum[f.albumId]?.takeIf { it > 0 && f.ano == 0 }?.let { f.copy(ano = it) } ?: f }
+            lidas.map { f -> porAlbum[f.albumChave]?.takeIf { it > 0 && f.ano == 0 }?.let { f.copy(ano = it) } ?: f }
         }
-        if (completas != null) _faixas.value = completas
+        if (completas != null) doCelular.value = completas
     }
 
-    suspend fun favoritar(faixa: Faixa, sim: Boolean) {
-        _favoritas.value = if (sim) linkedSetOf(faixa.caminho).apply { addAll(_favoritas.value) }
-        else _favoritas.value - faixa.caminho
-        withContext(Dispatchers.IO) { banco.favoritar(faixa.caminho, sim) }
+    /** A do celular ganha da mesma no servidor, e o álbum dela fica junto com o de lá. */
+    private fun juntar(celular: List<Faixa>, remotas: List<FaixaRemota>): List<Faixa> {
+        if (remotas.isEmpty()) return celular
+        val pares = casar(
+            celular.map { Ficha(it.titulo, it.artista, it.album, it.duracaoMs) },
+            remotas.map { Ficha(it.titulo, it.artista, it.album, it.duracaoS * 1000L) },
+        )
+        val casadas = HashSet<Int>()
+        val albumDeLa = HashMap<String, String>()
+        pares.forEachIndexed { i, r ->
+            if (r < 0) return@forEachIndexed
+            casadas += r
+            if (celular[i].album != null) albumDeLa.putIfAbsent(celular[i].albumChave, remotas[r].albumChave)
+        }
+        val minhas = celular.mapIndexed { i, f ->
+            f.copy(albumChave = albumDeLa[f.albumChave] ?: f.albumChave, remota = remotas.getOrNull(pares[i])?.dados())
+        }
+        val dele = remotas.filterIndexed { i, _ -> i !in casadas }.map { r ->
+            Faixa(
+                chave = chaveDoServidor(r.id), uri = uriDoServidor(r.id, r.capa), titulo = r.titulo, artista = r.artista,
+                album = r.album, albumChave = r.albumChave, numero = r.numero, ano = r.ano, duracaoMs = r.duracaoS * 1000L,
+                adicionada = r.adicionada, modificada = 0, remota = r.dados(),
+            )
+        }
+        return (minhas + dele).map { normalizarBusca(it.titulo) to it }
+            .sortedWith(compareBy({ it.first }, { it.second.chave })).map { it.second }
     }
 
-    suspend fun contar(faixa: Faixa) {
+    private val FaixaRemota.albumChave get() = "srv:${albumId ?: "$artista/$album"}"
+    private fun FaixaRemota.dados() = Remota(id, tamanho, capa, ganho)
+
+    fun favoritar(faixa: Faixa, sim: Boolean) {
+        faixa.remota?.let { servidor.favoritar(it.id, sim) }
+        // Tirar tira das duas; a que só está no servidor é guardada só lá
+        if (!faixa.noCelular) return
+        _favoritas.update { if (sim) it + (faixa.chave to System.currentTimeMillis()) else it - faixa.chave }
+        escopo.launch(Dispatchers.IO) { banco.favoritar(faixa.chave, sim) }
+    }
+
+    fun contar(faixa: Faixa) {
         val agora = System.currentTimeMillis()
-        val vezes = _escutas.value[faixa.caminho]?.vezes ?: 0
-        _escutas.value += faixa.caminho to Escuta(vezes + 1, agora)
-        withContext(Dispatchers.IO) { banco.contar(faixa.caminho, agora) }
+        _escutas.update { it + (faixa.chave to Escuta((it[faixa.chave]?.vezes ?: 0) + 1, agora)) }
+        escopo.launch(Dispatchers.IO) { banco.contar(faixa.chave, agora) }
     }
 
-    suspend fun criarPlaylist(nome: String, faixas: List<Faixa> = emptyList()): Long {
-        val id = withContext(Dispatchers.IO) {
-            banco.criarPlaylist(nome).also { if (faixas.isNotEmpty()) banco.definirFaixas(it, faixas.map(Faixa::caminho)) }
+    // ---- playlists ----
+
+    /** Com [noServidor], pode lançar `ErroServidor`: criar precisa de rede. */
+    suspend fun criarPlaylist(nome: String, faixas: List<Faixa> = emptyList(), noServidor: Boolean = false) {
+        if (noServidor) return servidor.criarPlaylist(nome, faixas.mapNotNull { it.remota?.id })
+        mudarMinhas {
+            val id = banco.criarPlaylist(nome)
+            if (faixas.isNotEmpty()) banco.definirFaixas(id, faixas.map(Faixa::chave))
         }
-        relerPlaylists()
-        return id
     }
 
-    suspend fun renomearPlaylist(id: Long, nome: String) = mudarPlaylists { banco.renomearPlaylist(id, nome) }
-    suspend fun apagarPlaylist(id: Long) = mudarPlaylists { banco.apagarPlaylist(id) }
-    suspend fun definirFaixas(id: Long, caminhos: List<String>) = mudarPlaylists { banco.definirFaixas(id, caminhos) }
+    suspend fun renomearPlaylist(p: Playlist, nome: String) =
+        if (p.doServidor) servidor.renomearPlaylist(p.idLa, nome) else mudarMinhas { banco.renomearPlaylist(p.numero, nome) }
 
-    /** Devolve `false` se todas já estavam lá. */
-    suspend fun adicionar(id: Long, faixas: List<Faixa>): Boolean {
-        val atuais = _playlists.value.find { it.id == id }?.caminhos ?: return false
-        val novas = faixas.map { it.caminho }.filterNot { it in atuais }
-        if (novas.isNotEmpty()) definirFaixas(id, atuais + novas)
-        return novas.isNotEmpty()
+    suspend fun apagarPlaylist(p: Playlist) =
+        if (p.doServidor) servidor.apagarPlaylist(p.idLa) else mudarMinhas { banco.apagarPlaylist(p.numero) }
+
+    suspend fun adicionar(p: Playlist, faixas: List<Faixa>): Adicao {
+        val servem = if (p.doServidor) faixas.filter { it.remota != null } else faixas
+        if (servem.isEmpty()) return Adicao.SO_NO_CELULAR
+        val novas = servem.filterNot { f -> f.chave in p.chaves || (f.remota != null && chaveDoServidor(f.remota.id) in p.chaves) }
+        if (novas.isEmpty()) return Adicao.JA_ESTAVA
+        if (p.doServidor) servidor.porNaPlaylist(p.idLa, novas.map { it.remota!!.id })
+        else mudarMinhas { banco.definirFaixas(p.numero, p.chaves + novas.map(Faixa::chave)) }
+        return Adicao.FEITA
     }
 
-    private suspend fun mudarPlaylists(bloco: () -> Unit) {
-        withContext(Dispatchers.IO) { bloco() }
-        relerPlaylists()
+    suspend fun tirar(p: Playlist, faixa: Faixa) {
+        val naLista = p.chaves.find { it == faixa.chave || (faixa.remota != null && it == chaveDoServidor(faixa.remota.id)) } ?: return
+        if (p.doServidor) servidor.tirarDaPlaylist(p.idLa, naLista.substringAfter(':'))
+        else mudarMinhas { banco.definirFaixas(p.numero, p.chaves - naLista) }
     }
 
-    private suspend fun relerPlaylists() {
-        _playlists.value = withContext(Dispatchers.IO) { banco.playlists() }
+    private val Playlist.idLa get() = id.substringAfter(':')
+    private val Playlist.numero get() = id.substringAfter(':').toLong()
+
+    private suspend fun mudarMinhas(bloco: () -> Unit) {
+        minhasPlaylists.value = withContext(Dispatchers.IO) {
+            bloco()
+            banco.playlists()
+        }
+    }
+
+    /** Todas as faixas, esperando a primeira leitura. */
+    suspend fun prontas(): Map<String, Faixa> {
+        val lista = faixas.first { it != null }!!
+        // O índice por chave sai logo depois da lista
+        return if (lista.isEmpty()) emptyMap() else porChave.first { it.isNotEmpty() }
     }
 }

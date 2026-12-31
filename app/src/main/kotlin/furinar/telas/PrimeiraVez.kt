@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.res.painterResource
@@ -31,11 +32,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.ActivityCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import furinar.R
 
 /** Pede a permissão das músicas, dizendo para quê. */
 @Composable
-fun PrimeiraVez(aoResponder: () -> Unit) {
+fun PrimeiraVez(nav: Navegador) {
     val app = lembrarApp()
     val tela = LocalActivity.current
     // Negada duas vezes, o Android não mostra mais o pedido: só pelas configurações dele
@@ -44,7 +46,8 @@ fun PrimeiraVez(aoResponder: () -> Unit) {
     val pedir = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { deu ->
         app.preferencias.pediuPermissao.valor = true
         negada = !deu && paraSempre(tela)
-        aoResponder()
+        nav.permitido = deu
+        if (deu && nav.pilha.lastOrNull() == Destino.Permissao) nav.voltar()
     }
     Column(
         Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 40.dp),
@@ -61,13 +64,20 @@ fun PrimeiraVez(aoResponder: () -> Unit) {
         } else {
             BotaoCheio(stringResource(R.string.permitir), modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) { pedir.launch(PERMISSAO_MUSICA) }
         }
+        if (nav.pilha.isEmpty()) BotaoCheio(stringResource(R.string.usar_servidor), modifier = Modifier.fillMaxWidth(), forte = false) { nav.abrir(Destino.Servidor) }
     }
 }
 
 @Composable
 fun SemMusicas(nav: Navegador) {
+    val conta by lembrarApp().servidor.conta.collectAsStateWithLifecycle()
+    if (conta != null) return Column(Modifier.fillMaxSize().padding(horizontal = 36.dp, vertical = 48.dp), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
+        EstadoDaSincronia()
+        BotaoCheio(stringResource(R.string.servidor), forte = false) { nav.abrir(Destino.Servidor) }
+    }
     val excluiu = lembrarApp().preferencias.pastasExcluidas.valor.isNotEmpty()
     Vazio(stringResource(R.string.sem_musicas), stringResource(if (excluiu) R.string.sem_musicas_excluidas else R.string.sem_musicas_dica)) {
         if (excluiu) BotaoCheio(stringResource(R.string.configuracoes)) { nav.abrir(Destino.Configuracoes) }
+        else BotaoCheio(stringResource(R.string.usar_servidor), forte = false) { nav.abrir(Destino.Servidor) }
     }
 }

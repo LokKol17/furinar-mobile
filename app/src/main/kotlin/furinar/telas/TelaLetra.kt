@@ -68,9 +68,9 @@ fun LetraNoPalco(nav: Navegador, estado: Estado) {
     val faixa = estado.faixa ?: return
     val daInternet by app.preferencias.letrasDaInternet.fluxo.collectAsStateWithLifecycle()
     var tentativa by remember { mutableIntStateOf(0) }
-    var resposta by remember(faixa.caminho) { mutableStateOf<Resposta?>(null) }
+    var resposta by remember(faixa.chave) { mutableStateOf<Resposta?>(null) }
     val etiquetas = estado.etiquetas
-    LaunchedEffect(faixa.caminho, etiquetas == null, etiquetas?.letra, daInternet, tentativa) {
+    LaunchedEffect(faixa.chave, etiquetas == null, etiquetas?.letra, daInternet, tentativa) {
         // As etiquetas chegam logo depois da faixa; sem esperar, iria à internet à toa
         if (etiquetas == null) delay(1_500)
         resposta = app.letras.buscar(faixa, etiquetas?.letra)

@@ -39,7 +39,7 @@ import kotlin.math.sin
 /** Pedido de capa pequena ao Coil. As faixas de um artista num álbum dividem a mesma imagem. */
 @Immutable
 data class CapaPequena(val faixa: Faixa) {
-    val chave = if (faixa.album != null) "album-${faixa.albumId}-${faixa.artista}" else "faixa-${faixa.id}-${faixa.modificada}"
+    val chave = if (faixa.album != null) "album-${faixa.albumChave}-${faixa.artista}-${faixa.noCelular}" else "faixa-${faixa.chave}-${faixa.modificada}"
 }
 
 fun carregadorDeCapas(contexto: Context): ImageLoader = ImageLoader.Builder(contexto)
@@ -92,17 +92,18 @@ const val ALTURA_REFLEXO = .56f
 
 class Artes(private val contexto: Context) {
     // As capas grandes pesam: só a atual e as vizinhas
-    private val prontas = LruCache<Long, Arte>(3)
+    private val prontas = LruCache<String, Arte>(3)
 
     suspend fun de(faixa: Faixa?): Arte {
         if (faixa == null) return Arte.padrao
-        prontas[faixa.id]?.let { return it }
+        prontas[faixa.chave]?.let { return it }
         return withContext(Dispatchers.Default) {
             val lado = contexto.resources.displayMetrics.run { minOf(widthPixels, heightPixels) }.coerceAtMost(1440)
             val capa = withContext(Dispatchers.IO) { lerCapa(contexto, faixa.uri, lado, grande = true) }
-                ?: return@withContext Arte.padrao
-            runCatching { preparar(capa) }.getOrDefault(Arte.padrao)
-        }.also { prontas.put(faixa.id, it) }
+                ?: return@withContext null
+            runCatching { preparar(capa) }.getOrNull()
+            // Sem capa não guarda: a do servidor pode chegar quando a rede voltar
+        }?.also { prontas.put(faixa.chave, it) } ?: Arte.padrao
     }
 
     private fun preparar(capa: Bitmap): Arte {

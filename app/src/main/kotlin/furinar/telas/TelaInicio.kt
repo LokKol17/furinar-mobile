@@ -56,9 +56,10 @@ fun TelaInicio(nav: Navegador) {
     val app = lembrarApp()
     val faixas by app.biblioteca.faixas.collectAsStateWithLifecycle()
     val albuns by app.biblioteca.albuns.collectAsStateWithLifecycle()
+    val conta by app.servidor.conta.collectAsStateWithLifecycle()
     val escutas by app.biblioteca.escutas.collectAsStateWithLifecycle()
     val ouvidos = remember(albuns, escutas) {
-        albuns.map { a -> a to a.faixas.maxOf { escutas[it.caminho]?.ultima ?: 0 } }.filter { it.second > 0 }
+        albuns.map { a -> a to a.faixas.maxOf { escutas[it.chave]?.ultima ?: 0 } }.filter { it.second > 0 }
             .sortedByDescending { it.second }.take(12).map { it.first }
     }
     val novos = remember(albuns) { albuns.sortedByDescending { a -> a.faixas.maxOf { it.adicionada } }.take(12) }
@@ -72,6 +73,9 @@ fun TelaInicio(nav: Navegador) {
             Row(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Atalho(Icones.estrela, stringResource(R.string.favoritas), Ouro) { nav.abrir(Destino.Favoritas) }
                 Atalho(Icones.onda, stringResource(R.string.mais_tocadas), MaterialTheme.colorScheme.primary) { nav.abrir(Destino.MaisTocadas) }
+            }
+            if (conta != null) Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 2.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Atalho(Icones.baixada, stringResource(R.string.baixadas), MaterialTheme.colorScheme.primary) { nav.abrir(Destino.Baixadas) }
             }
             Prateleira(stringResource(R.string.continue_ouvindo), ouvidos, nav)
             Prateleira(stringResource(R.string.chegou_agora), novos, nav)
@@ -103,7 +107,7 @@ private fun Prateleira(titulo: String, albuns: List<Album>, nav: Navegador) {
     if (albuns.isEmpty()) return
     Text(titulo, Modifier.padding(start = 20.dp, top = 26.dp, bottom = 10.dp).semantics { heading() }, style = TituloSecao)
     LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        items(albuns, key = { it.id }) { CartaoDeAlbum(it, Modifier.width(132.dp)) { nav.abrir(Destino.DoAlbum(it.id)) } }
+        items(albuns, key = { it.chave }) { CartaoDeAlbum(it, Modifier.width(132.dp)) { nav.abrir(Destino.DoAlbum(it.chave)) } }
     }
 }
 
