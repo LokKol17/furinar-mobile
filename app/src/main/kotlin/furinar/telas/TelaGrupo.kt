@@ -1,0 +1,178 @@
+package furinar.telas
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import furinar.R
+import furinar.biblioteca.Album
+import furinar.biblioteca.Faixa
+import furinar.biblioteca.Playlist
+import furinar.nucleo.formatarTempo
+
+private const val MAIS_TOCADAS = 100
+
+private class Grupo(
+    val nome: String,
+    val detalhe: String?,
+    val faixas: List<Faixa>,
+    val icone: ImageVector? = null,
+    val cor: Color? = null,
+    val numerada: Boolean = false,
+    val albuns: List<Album> = emptyList(),
+    val playlist: Playlist? = null,
+    val vazio: Pair<Int, Int>? = null,
+)
+
+/** Álbum, artista, playlist, favoritas ou mais tocadas: um cabeçalho e as faixas. */
+@Composable
+fun TelaGrupo(nav: Navegador, destino: Destino) {
+    val app = lembrarApp()
+    val grupo = montar(destino)
+    val estado by app.tocador.estado.collectAsStateWithLifecycle()
+    val favoritas by app.biblioteca.favoritas.collectAsStateWithLifecycle()
+
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).height(52.dp), verticalAlignment = Alignment.CenterVertically) {
+            Botao(Icones.volta, stringResource(R.string.voltar), aoTocar = nav::voltar)
+            Spacer(Modifier.weight(1f))
+            if (grupo != null && (grupo.faixas.isNotEmpty() || grupo.playlist != null)) {
+                Botao(Icones.mais, stringResource(R.string.mais_opcoes_de, grupo.nome)) { nav.folha = Folha.DoGrupo(grupo.nome, grupo.faixas, grupo.playlist) }
+            }
+        }
+        if (grupo == null) {
+            // Os arquivos podem ter sido apagados com a tela aberta
+            Vazio(stringResource(R.string.nao_esta_mais), stringResource(R.string.nao_esta_mais_dica))
+            return@Column
+        }
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+            item(key = "topo") { Cabecalho(grupo) }
+            if (grupo.albuns.isNotEmpty()) item(key = "albuns") {
+                LazyRow(
+                    Modifier.padding(top = 4.dp, bottom = 12.dp),
+                    contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) { items(grupo.albuns, key = { it.id }) { CartaoDeAlbum(it, Modifier.width(132.dp)) { nav.abrir(Destino.DoAlbum(it.id)) } } }
+            }
+            if (grupo.faixas.isEmpty() && grupo.vazio != null) item(key = "vazio") {
+                Vazio(stringResource(grupo.vazio.first), stringResource(grupo.vazio.second))
+            }
+            itemsIndexed(grupo.faixas, key = { _, f -> f.id }, contentType = { _, _ -> 1 }) { i, f ->
+                LinhaDeFaixa(
+                    f, atual = f.id == estado.faixa?.id, favorita = f.caminho in favoritas,
+                    aoTocar = { app.tocador.tocar(grupo.faixas, i) }, aoMenu = { nav.folha = Folha.DaFaixa(f, grupo.playlist) },
+                    numero = if (grupo.numerada) (f.numero % 1000).takeIf { it > 0 }?.toString() ?: "" else null,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun montar(destino: Destino): Grupo? {
+    val b = lembrarApp().biblioteca
+    return when (destino) {
+        is Destino.DoAlbum -> {
+            val albuns by b.albuns.collectAsStateWithLifecycle()
+            val a = remember(albuns, destino) { albuns.find { it.id == destino.id } } ?: return null
+            Grupo(a.nome, a.artista ?: stringResource(R.string.varios_artistas), a.faixas, numerada = true)
+        }
+        is Destino.DoArtista -> {
+            val artistas by b.artistas.collectAsStateWithLifecycle()
+            val albuns by b.albuns.collectAsStateWithLifecycle()
+            val a = remember(artistas, destino) { artistas.find { it.nome == destino.nome } } ?: return null
+            val dele = remember(albuns, a) {
+                val ids = a.faixas.mapTo(HashSet()) { it.albumId }
+                albuns.filter { it.id in ids }.sortedByDescending { it.ano }
+            }
+            Grupo(a.nome, null, a.faixas, albuns = dele)
+        }
+        is Destino.DaPlaylist -> {
+            val playlists by b.playlists.collectAsStateWithLifecycle()
+            val porCaminho by b.porCaminho.collectAsStateWithLifecycle()
+            val p = remember(playlists, destino) { playlists.find { it.id == destino.id } } ?: return null
+            Grupo(
+                p.nome, null, remember(p, porCaminho) { p.caminhos.mapNotNull(porCaminho::get) }, playlist = p,
+                vazio = R.string.playlist_vazia to R.string.playlist_vazia_dica,
+            )
+        }
+        Destino.Favoritas -> {
+            val favoritas by b.favoritas.collectAsStateWithLifecycle()
+            val porCaminho by b.porCaminho.collectAsStateWithLifecycle()
+            Grupo(
+                stringResource(R.string.favoritas), null, remember(favoritas, porCaminho) { favoritas.mapNotNull(porCaminho::get) },
+                Icones.estrela, Ouro, vazio = R.string.sem_favoritas to R.string.sem_favoritas_dica,
+            )
+        }
+        Destino.MaisTocadas -> {
+            val escutas by b.escutas.collectAsStateWithLifecycle()
+            val porCaminho by b.porCaminho.collectAsStateWithLifecycle()
+            Grupo(
+                stringResource(R.string.mais_tocadas), null,
+                remember(escutas, porCaminho) {
+                    escutas.entries.sortedWith(compareBy({ -it.value.vezes }, { -it.value.ultima }))
+                        .asSequence().mapNotNull { porCaminho[it.key] }.take(MAIS_TOCADAS).toList()
+                },
+                Icones.onda, vazio = R.string.sem_escutas to R.string.sem_escutas_dica,
+            )
+        }
+        Destino.Configuracoes -> null
+    }
+}
+
+@Composable
+private fun Cabecalho(g: Grupo) {
+    val tocador = lembrarApp().tocador
+    val suave = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (g.icone != null) Icon(g.icone, null, Modifier.size(44.dp), tint = g.cor ?: MaterialTheme.colorScheme.primary)
+            else Miniatura(g.faixas.firstOrNull(), Modifier.size(124.dp), 10.dp)
+            Column(Modifier.padding(start = 18.dp)) {
+                Text(g.nome, Modifier.semantics { heading() }, style = TituloFaixa.copy(fontSize = 26.sp, lineHeight = 30.sp), maxLines = 3, overflow = TextOverflow.Ellipsis)
+                if (g.detalhe != null) Text(g.detalhe, Modifier.padding(top = 3.dp), color = suave, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val ano = if (g.numerada) g.faixas.maxOfOrNull { it.ano }?.takeIf { it > 0 } else null
+                val quantas = pluralStringResource(R.plurals.n_musicas, g.faixas.size, g.faixas.size)
+                val tempo = formatarTempo(g.faixas.sumOf { it.duracaoMs } / 1000)
+                if (g.faixas.isNotEmpty()) {
+                    Text(listOfNotNull(ano?.toString(), quantas, tempo).joinToString(", "), Modifier.padding(top = 3.dp), color = suave, fontSize = 14.sp)
+                }
+            }
+        }
+        if (g.faixas.isNotEmpty()) {
+            Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                BotaoCheio(stringResource(R.string.tocar), Icones.tocar, Modifier.weight(1f)) { tocador.tocarEmOrdem(g.faixas) }
+                BotaoCheio(stringResource(R.string.embaralhar), Icones.aleatorio, Modifier.weight(1f), forte = false) { tocador.tocarEmbaralhado(g.faixas) }
+            }
+        }
+    }
+}

@@ -1,0 +1,352 @@
+package furinar.telas
+
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import furinar.R
+import furinar.nucleo.formatarTempo
+import furinar.som.Estado
+import furinar.som.Repetir
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+
+/** Palco em cima (capa ou letra), água embaixo (controles), e a Maré entre os dois. */
+@Composable
+fun TelaPlayer(nav: Navegador, arte: Arte) {
+    val app = lembrarApp()
+    val estado by app.tocador.estado.collectAsStateWithLifecycle()
+    val cores = LocalCores.current
+    val escopo = rememberCoroutineScope()
+    val desceu = remember { Animatable(0f) }
+    val limite = with(LocalDensity.current) { 110.dp.toPx() }
+
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            .graphicsLayer { translationY = desceu.value }
+            .drawBehind { drawRect(cores.fundo) }
+            .draggable(
+                rememberDraggableState { d -> escopo.launch { desceu.snapTo((desceu.value + d).coerceAtLeast(0f)) } },
+                Orientation.Vertical,
+                onDragStopped = { v ->
+                    if (desceu.value > limite || (v > 1800 && desceu.value > 0)) nav.player = false else desceu.animateTo(0f)
+                },
+            )
+            // Nada atrás do player recebe toque
+            .clickable(remember { MutableInteractionSource() }, null) {},
+    ) {
+        if (maxWidth > maxHeight) {
+            Row(Modifier.fillMaxSize()) {
+                Palco(nav, arte, estado, Modifier.weight(1f).fillMaxHeight())
+                Painel(nav, arte, estado, Modifier.weight(1f).fillMaxHeight().statusBarsPadding())
+            }
+        } else {
+            val folga = 1f + (LocalDensity.current.fontScale - 1f).coerceIn(0f, 1f) * .3f
+            val agua = (maxHeight * .44f).coerceIn(340.dp, 400.dp) * folga
+            Palco(nav, arte, estado, Modifier.fillMaxWidth().height(maxHeight - agua + 2.dp))
+            Painel(nav, arte, estado, Modifier.align(Alignment.BottomStart).fillMaxWidth().height(agua + ALTURA_MARE))
+        }
+    }
+}
+
+@Composable
+private fun Palco(nav: Navegador, arte: Arte, estado: Estado, modifier: Modifier) {
+    val app = lembrarApp()
+    val cores = LocalCores.current
+    val escopo = rememberCoroutineScope()
+    val lado = remember { Animatable(0f) }
+    val limite = with(LocalDensity.current) { 80.dp.toPx() }
+    val verLetra = nav.verLetra
+
+    Box(
+        modifier
+            .clip(RoundedCornerShape(0.dp))
+            .draggable(
+                rememberDraggableState { d -> escopo.launch { lado.snapTo(lado.value + d) } },
+                Orientation.Horizontal,
+                onDragStopped = { v ->
+                    val foi = lado.value
+                    if (abs(foi) > limite || (abs(v) > 1500 && foi * v > 0)) {
+                        if (foi < 0) app.tocador.proxima() else app.tocador.anterior()
+                    }
+                    lado.animateTo(0f)
+                },
+            ),
+    ) {
+        Crossfade(arte, animationSpec = tween(600), label = "nevoa") { a ->
+            Box(Modifier.fillMaxSize().drawBehind { nevoa(a, cores, verLetra) })
+        }
+        if (verLetra) {
+            Box(Modifier.fillMaxSize().statusBarsPadding().padding(top = 50.dp)) { LetraNoPalco(nav, estado) }
+        } else {
+            Crossfade(arte, Modifier.fillMaxSize(), tween(450), label = "capa") { a ->
+                Capa(
+                    a,
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { translationX = lado.value * .6f; alpha = 1f - (abs(lado.value) / size.width).coerceIn(0f, .7f) }
+                        .clickable(remember { MutableInteractionSource() }, null, onClickLabel = stringResource(R.string.mostrar_letra)) { nav.verLetra = true },
+                )
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp).height(50.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Botao(Icones.desce, stringResource(R.string.fechar_player)) { nav.player = false }
+            Text(
+                estado.faixa?.album.orEmpty(), Modifier.weight(1f), color = cores.suave, fontSize = 14.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+            )
+            Botao(Icones.mais, stringResource(R.string.mais_opcoes)) { estado.faixa?.let { nav.folha = Folha.DaFaixa(it) } }
+        }
+    }
+}
+
+private fun DrawScope.nevoa(a: Arte, cores: Cores, comLetra: Boolean) {
+    drawRect(cores.alto)
+    a.nevoa?.let {
+        drawImage(it, dstSize = IntSize(size.width.toInt() + 1, size.height.toInt() + 1), filterQuality = FilterQuality.Medium)
+    }
+    drawRect(Brush.verticalGradient(listOf(cores.alto.copy(alpha = .7f), Color.Transparent), endY = size.height * .34f))
+    if (comLetra) drawRect(cores.fundo.copy(alpha = .78f))
+}
+
+@Composable
+private fun Capa(arte: Arte, modifier: Modifier) {
+    val cores = LocalCores.current
+    BoxWithConstraints(modifier, contentAlignment = Alignment.BottomCenter) {
+        val capa = arte.capa
+        if (capa == null) {
+            Icon(Icones.nota, null, Modifier.align(Alignment.Center).size(120.dp), tint = cores.fraco)
+            return@BoxWithConstraints
+        }
+        // De ponta a ponta quando cabe quase inteira; senão, inteira no meio
+        val livre = maxHeight - 74.dp
+        val inteira = livre < maxWidth * .8f
+        val altura = if (inteira) livre else minOf(maxWidth, livre + 24.dp)
+        Image(
+            capa, null,
+            (if (inteira) Modifier.padding(bottom = ALTURA_MARE).size(altura - ALTURA_MARE) else Modifier.fillMaxWidth().height(altura))
+                .then(
+                    if (inteira) Modifier.clip(CantoCartao)
+                    else Modifier
+                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                        .drawWithContent {
+                            drawContent()
+                            drawRect(Brush.verticalGradient(0f to Color.Transparent, .1f to Color.Black), blendMode = BlendMode.DstIn)
+                        },
+                ),
+            contentScale = ContentScale.Crop,
+        )
+    }
+}
+
+@Composable
+private fun Painel(nav: Navegador, arte: Arte, estado: Estado, modifier: Modifier) {
+    val app = lembrarApp()
+    val tocador = app.tocador
+    val cores = LocalCores.current
+    val faixa = estado.faixa
+    val escopo = rememberCoroutineScope()
+    val posicao = lembrarPosicao(tocador, faixa, estado.tocando)
+    var arrasto by remember { mutableStateOf<Float?>(null) }
+    val favoritas by app.biblioteca.favoritas.collectAsStateWithLifecycle()
+
+    val mare by produceState<FloatArray?>(null, faixa) {
+        value = null
+        value = faixa?.let { app.mares.ler(it) }
+    }
+    // A próxima já fica medida para a troca, só com o player aberto
+    val seguinte = estado.fila.getOrNull(estado.posicao + 1)?.faixa
+    LaunchedEffect(faixa, seguinte) { seguinte?.let { app.mares.ler(it) } }
+
+    Box(modifier) {
+        Box(
+            Modifier.fillMaxSize().padding(top = ALTURA_MARE).drawBehind {
+                drawRect(Brush.verticalGradient(0f to cores.agua, .62f to cores.fundoAgua))
+                arte.reflexo?.let {
+                    val sobra = 24.dp.toPx()
+                    drawImage(
+                        it, dstOffset = IntOffset(-sobra.toInt(), 0),
+                        dstSize = IntSize((size.width + 2 * sobra).toInt(), ((size.width + sobra) * ALTURA_REFLEXO).toInt().coerceAtMost(size.height.toInt())),
+                        filterQuality = FilterQuality.Medium,
+                    )
+                }
+            },
+        )
+        Column(Modifier.fillMaxSize().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+            val duracao = estado.duracaoMs
+            BarraMare(
+                mare = mare,
+                fracao = { if (duracao > 0) (posicao.longValue.toFloat() / duracao).coerceIn(0f, 1f) else 0f },
+                duracaoMs = duracao,
+                aoArrastar = { arrasto = it },
+                aoBuscar = {
+                    val ms = (it * duracao).toLong()
+                    posicao.longValue = ms
+                    tocador.irPara(ms)
+                },
+            )
+            Row(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 24.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Tempo { arrasto?.let { it * duracao }?.toLong() ?: posicao.longValue }
+                Tempo { duracao }
+            }
+            Row(
+                Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(faixa?.titulo.orEmpty(), Modifier.basicMarquee(iterations = 2), maxLines = 1, style = TituloFaixa)
+                    Text(
+                        faixa?.artista ?: stringResource(R.string.artista_desconhecido),
+                        Modifier.clickable(enabled = faixa?.artista != null) { faixa?.artista?.let { nav.abrir(Destino.DoArtista(it)) } }.padding(vertical = 3.dp),
+                        color = cores.suave, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                val favorita = faixa != null && faixa.caminho in favoritas
+                Botao(
+                    if (favorita) Icones.estrela else Icones.estrelaVazia,
+                    stringResource(if (favorita) R.string.tirar_favorita else R.string.favoritar),
+                    cor = if (favorita) Ouro else cores.texto, tamanho = 28.dp,
+                ) { faixa?.let { escopo.launch { app.biblioteca.favoritar(it, !favorita) } } }
+            }
+            Spacer(Modifier.weight(1f))
+            Controles(estado)
+            Spacer(Modifier.weight(1f))
+            Rodape(nav, estado)
+            Spacer(Modifier.height(10.dp))
+        }
+    }
+}
+
+@Composable
+private fun Tempo(ms: () -> Long) =
+    Text(formatarTempo(ms() / 1000), color = LocalCores.current.suave, fontSize = 13.sp, style = Tabular)
+
+@Composable
+private fun Controles(estado: Estado) {
+    val tocador = lembrarApp().tocador
+    val cores = LocalCores.current
+    Row(
+        Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Botao(
+            Icones.aleatorio, stringResource(if (estado.aleatorio) R.string.aleatorio_ligado else R.string.aleatorio_desligado),
+            cor = if (estado.aleatorio) cores.acento else cores.texto, tamanho = 27.dp, aoTocar = tocador::alternarAleatorio,
+        )
+        Botao(Icones.anterior, stringResource(R.string.anterior), tamanho = 28.dp, aoTocar = tocador::anterior)
+        Box(
+            Modifier.size(76.dp).clip(CircleShape).background(cores.acento).clickable(role = Role.Button, onClick = tocador::alternar),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                if (estado.tocando) Icones.pausar else Icones.tocar, stringResource(if (estado.tocando) R.string.pausar else R.string.tocar),
+                Modifier.size(32.dp), tint = cores.sobreAcento,
+            )
+        }
+        Botao(Icones.proxima, stringResource(R.string.proxima), tamanho = 28.dp, aoTocar = tocador::proxima)
+        Botao(
+            if (estado.repetir == Repetir.UMA) Icones.repetirUma else Icones.repetir,
+            stringResource(
+                when (estado.repetir) {
+                    Repetir.NAO -> R.string.repetir_nao
+                    Repetir.TUDO -> R.string.repetir_tudo
+                    Repetir.UMA -> R.string.repetir_uma
+                },
+            ),
+            cor = if (estado.repetir == Repetir.NAO) cores.texto else cores.acento, tamanho = 27.dp, aoTocar = tocador::alternarRepetir,
+        )
+    }
+}
+
+@Composable
+private fun Rodape(nav: Navegador, estado: Estado) {
+    val abrirSaida = lembrarSaidaDeAudio()
+    Row(Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Pe(Icones.letra, stringResource(R.string.letra), nav.verLetra) { nav.verLetra = !nav.verLetra }
+        Pe(Icones.fila, stringResource(R.string.fila), false) { nav.folha = Folha.Fila }
+        Pe(Icones.lua, stringResource(R.string.dormir), estado.sono != null) { nav.folha = Folha.Dormir }
+        Pe(Icones.saida, stringResource(R.string.saida), false, abrirSaida)
+    }
+}
+
+@Composable
+private fun Pe(icone: ImageVector, texto: String, ligado: Boolean, aoTocar: () -> Unit) {
+    val cores = LocalCores.current
+    val cor = if (ligado) cores.acento else cores.suave
+    Column(
+        Modifier.clip(CantoCartao).clickable(role = Role.Button, onClick = aoTocar).semantics { selected = ligado }
+            .widthIn(min = 72.dp).padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Icon(icone, null, Modifier.size(24.dp), tint = cor)
+        Text(texto, color = cor, fontSize = 12.sp, maxLines = 1)
+    }
+}

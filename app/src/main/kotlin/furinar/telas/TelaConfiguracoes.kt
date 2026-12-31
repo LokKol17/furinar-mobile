@@ -1,0 +1,116 @@
+package furinar.telas
+
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import furinar.BuildConfig
+import furinar.R
+
+@Composable
+fun TelaConfiguracoes(nav: Navegador) {
+    val app = lembrarApp()
+    val p = app.preferencias
+    val contexto = LocalContext.current
+    val daInternet by p.letrasDaInternet.fluxo.collectAsStateWithLifecycle()
+    val nivelar by p.nivelarVolume.fluxo.collectAsStateWithLifecycle()
+    val pastaLrc by p.pastaDeLetras.fluxo.collectAsStateWithLifecycle()
+    val excluidas by p.pastasExcluidas.fluxo.collectAsStateWithLifecycle()
+    val faixas by app.biblioteca.faixas.collectAsStateWithLifecycle()
+    val pastas = remember(faixas, excluidas) { (faixas.orEmpty().map { it.pasta } + excluidas).distinct().sorted() }
+
+    fun soltarPasta() {
+        val velha = p.pastaDeLetras.valor
+        if (velha.isNotEmpty()) runCatching { contexto.contentResolver.releasePersistableUriPermission(Uri.parse(velha), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        p.pastaDeLetras.valor = ""
+    }
+    val escolher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            soltarPasta()
+            contexto.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            p.pastaDeLetras.valor = uri.toString()
+        }
+    }
+
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Botao(Icones.volta, stringResource(R.string.voltar), aoTocar = nav::voltar)
+            Text(stringResource(R.string.configuracoes), Modifier.padding(start = 6.dp).semantics { heading() }, style = TituloTela.copy(fontSize = 26.sp))
+        }
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+            item {
+                Secao(R.string.som)
+                Chave(R.string.nivelar, R.string.nivelar_texto, nivelar) { p.nivelarVolume.valor = it }
+                Secao(R.string.letras)
+                Chave(R.string.letras_internet, R.string.letras_internet_texto, daInternet) { p.letrasDaInternet.valor = it }
+                LinhaDeMenu(
+                    null, stringResource(R.string.usar_lrc),
+                    detalhe = if (pastaLrc.isEmpty()) stringResource(R.string.usar_lrc_texto) else Uri.parse(pastaLrc).lastPathSegment?.substringAfter(':')?.ifEmpty { "/" },
+                ) { escolher.launch(null) }
+                if (pastaLrc.isNotEmpty()) LinhaDeMenu(null, stringResource(R.string.parar_lrc), cor = MaterialTheme.colorScheme.primary) { soltarPasta() }
+                if (pastas.isNotEmpty()) Secao(R.string.pastas)
+            }
+            items(pastas, key = { it }) { pasta ->
+                Linha(pasta.substringAfterLast('/'), pasta.removePrefix("/storage/emulated/0/"), pasta !in excluidas) { mostrar ->
+                    p.pastasExcluidas.valor = if (mostrar) excluidas - pasta else excluidas + pasta
+                }
+            }
+            item {
+                Secao(R.string.sobre)
+                Text(
+                    stringResource(R.string.sobre_texto, BuildConfig.VERSION_NAME), Modifier.padding(horizontal = 24.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, lineHeight = 21.sp,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Secao(texto: Int) =
+    Text(stringResource(texto), Modifier.padding(start = 24.dp, top = 22.dp, bottom = 4.dp).semantics { heading() }, style = TituloSecao)
+
+@Composable
+private fun Chave(titulo: Int, texto: Int, ligada: Boolean, aoMudar: (Boolean) -> Unit) =
+    Linha(stringResource(titulo), stringResource(texto), ligada, aoMudar)
+
+@Composable
+private fun Linha(titulo: String, texto: String, ligada: Boolean, aoMudar: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().toggleable(ligada, role = Role.Switch, onValueChange = aoMudar).heightIn(min = 60.dp).padding(horizontal = 24.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 16.dp)) {
+            Text(titulo)
+            Text(texto, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.5.sp, lineHeight = 19.sp)
+        }
+        Switch(ligada, null)
+    }
+}

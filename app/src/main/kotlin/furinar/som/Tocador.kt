@@ -120,6 +120,12 @@ class Tocador(
         tocar(lista, Random.nextInt(lista.size))
     }
 
+    /** O botão Tocar de um álbum ou playlist: do começo, sem embaralhar. */
+    fun tocarEmOrdem(lista: List<Faixa>) {
+        definirAleatorio(false)
+        tocar(lista, 0)
+    }
+
     fun alternar() {
         if (Util.shouldShowPlayButton(player)) tocarAgora() else player.pause()
     }

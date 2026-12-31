@@ -1,0 +1,158 @@
+package furinar.telas
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.util.LruCache
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import coil3.ImageLoader
+import coil3.asImage
+import coil3.compose.AsyncImage
+import coil3.decode.DataSource
+import coil3.fetch.Fetcher
+import coil3.fetch.ImageFetchResult
+import coil3.request.crossfade
+import coil3.size.pxOrElse
+import furinar.biblioteca.Faixa
+import furinar.biblioteca.lerCapa
+import furinar.nucleo.Paleta
+import furinar.nucleo.corDominante
+import furinar.nucleo.paletaDa
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlin.math.PI
+import kotlin.math.sin
+
+/** Pedido de capa pequena ao Coil. As faixas de um álbum dividem a mesma imagem. */
+@Immutable
+data class CapaPequena(val faixa: Faixa) {
+    val chave = if (faixa.album != null) "album-${faixa.albumId}" else "faixa-${faixa.id}-${faixa.modificada}"
+}
+
+fun carregadorDeCapas(contexto: Context): ImageLoader = ImageLoader.Builder(contexto)
+    .components {
+        add(Fetcher.Factory<CapaPequena> { pedido, opcoes, _ ->
+            Fetcher {
+                val lado = maxOf(opcoes.size.width.pxOrElse { 256 }, opcoes.size.height.pxOrElse { 256 })
+                lerCapa(contexto, pedido.faixa.uri, lado, grande = false)
+                    ?.let { ImageFetchResult(it.asImage(), isSampled = true, dataSource = DataSource.DISK) }
+            }
+        })
+        add(coil3.key.Keyer<CapaPequena> { pedido, _ -> pedido.chave })
+    }
+    // O disco é o gargalo: mais que isso só faz a lista esperar
+    .fetcherCoroutineContext(Dispatchers.IO.limitedParallelism(4))
+    .crossfade(120)
+    .build()
+
+/** A capa numa lista, ou uma nota musical quando não tem. */
+@Composable
+fun Miniatura(faixa: Faixa?, modifier: Modifier = Modifier, canto: Dp = 7.dp) {
+    Box(
+        modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(canto)).background(MaterialTheme.colorScheme.surfaceVariant),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icones.nota, null, Modifier.fillMaxSize(.42f), tint = MaterialTheme.colorScheme.onSurface.copy(alpha = .3f))
+        if (faixa != null) {
+            AsyncImage(CapaPequena(faixa), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        }
+    }
+}
+
+/** Tudo o que o player tira da capa de uma faixa, pronto para desenhar. */
+@Immutable
+class Arte(
+    val paleta: Paleta,
+    val capa: ImageBitmap? = null,
+    /** A capa borrada, para o fundo do palco. */
+    val nevoa: ImageBitmap? = null,
+    /** A capa de ponta-cabeça e ondulada, já sumindo para baixo. */
+    val reflexo: ImageBitmap? = null,
+) {
+    companion object {
+        val padrao = Arte(paletaDa(null))
+    }
+}
+
+/** Quanto da altura do reflexo aparece antes de sumir. */
+const val ALTURA_REFLEXO = .56f
+
+class Artes(private val contexto: Context) {
+    // As capas grandes pesam: só a atual e as vizinhas
+    private val prontas = LruCache<Long, Arte>(3)
+
+    suspend fun de(faixa: Faixa?): Arte {
+        if (faixa == null) return Arte.padrao
+        prontas[faixa.id]?.let { return it }
+        return withContext(Dispatchers.Default) {
+            val lado = contexto.resources.displayMetrics.run { minOf(widthPixels, heightPixels) }.coerceAtMost(1440)
+            val capa = withContext(Dispatchers.IO) { lerCapa(contexto, faixa.uri, lado, grande = true) }
+                ?: return@withContext Arte.padrao
+            runCatching { preparar(capa) }.getOrDefault(Arte.padrao)
+        }.also { prontas.put(faixa.id, it) }
+    }
+
+    private fun preparar(capa: Bitmap): Arte {
+        val media = pixels(capa, 160)
+        val pequena = pixels(capa, 40)
+        repeat(3) { borrar(pequena, 40, 40, 3) }
+        return Arte(paletaDa(corDominante(media)), capa.asImageBitmap(), imagem(pequena, 40, 40), refletir(media, 160))
+    }
+
+    private fun pixels(origem: Bitmap, lado: Int): IntArray {
+        val menor = Bitmap.createScaledBitmap(origem, lado, lado, true)
+        return IntArray(lado * lado).also { menor.getPixels(it, 0, lado, 0, 0, lado, lado) }
+    }
+
+    private fun imagem(p: IntArray, w: Int, h: Int) = Bitmap.createBitmap(p, w, h, Bitmap.Config.ARGB_8888).asImageBitmap()
+
+    private fun refletir(p: IntArray, n: Int): ImageBitmap {
+        val h = (n * ALTURA_REFLEXO).toInt()
+        val saida = IntArray(n * h)
+        for (y in 0 until h) {
+            val base = y * 2 * PI / n
+            for (x in 0 until n) {
+                // Faixas largas e baixas, como reflexo em água quase parada
+                val d = 3.4 * sin(base * 11 + x * .035) + 2.2 * sin(base * 23 + 1.7 - x * .02) + 1.1 * sin(base * 41 + x * .05)
+                saida[y * n + x] = p[(n - 1 - y) * n + (x + d.toInt()).coerceIn(0, n - 1)]
+            }
+        }
+        repeat(2) { borrar(saida, n, h, 1) }
+        for (y in 0 until h) {
+            val alfa = (255 * .40f * (1f - y / (h - 1f))).toInt()
+            for (x in 0 until n) saida[y * n + x] = (saida[y * n + x] and 0xFFFFFF) or (alfa shl 24)
+        }
+        return imagem(saida, n, h)
+    }
+
+    /** Média de caixa nos dois sentidos; as bordas se repetem. */
+    private fun borrar(p: IntArray, w: Int, h: Int, raio: Int) {
+        val copia = IntArray(p.size)
+        fun passar(de: IntArray, para: IntArray, linhas: Int, n: Int, passo: Int, entre: Int) {
+            for (l in 0 until linhas) for (i in 0 until n) {
+                var r = 0; var g = 0; var b = 0
+                for (k in -raio..raio) {
+                    val c = de[l * entre + (i + k).coerceIn(0, n - 1) * passo]
+                    r += c shr 16 and 255; g += c shr 8 and 255; b += c and 255
+                }
+                val m = 2 * raio + 1
+                para[l * entre + i * passo] = (255 shl 24) or (r / m shl 16) or (g / m shl 8) or b / m
+            }
+        }
+        passar(p, copia, h, w, 1, w)
+        passar(copia, p, w, h, w, 1)
+    }
+}

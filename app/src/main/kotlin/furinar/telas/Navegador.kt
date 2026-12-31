@@ -1,0 +1,66 @@
+package furinar.telas
+
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import furinar.biblioteca.Faixa
+import furinar.biblioteca.Playlist
+
+enum class Aba { INICIO, BIBLIOTECA, BUSCAR }
+
+sealed interface Destino {
+    data class DoAlbum(val id: Long) : Destino
+    data class DoArtista(val nome: String) : Destino
+    data class DaPlaylist(val id: Long) : Destino
+    data object Favoritas : Destino
+    data object MaisTocadas : Destino
+    data object Configuracoes : Destino
+}
+
+/** O que sobe por cima da tela. */
+sealed interface Folha {
+    /** [playlist]: de onde a faixa foi aberta, para poder tirá-la de lá. */
+    data class DaFaixa(val faixa: Faixa, val playlist: Playlist? = null) : Folha
+    data class DoGrupo(val nome: String, val faixas: List<Faixa>, val playlist: Playlist? = null) : Folha
+    data class EscolherPlaylist(val faixas: List<Faixa>) : Folha
+    data class NovaPlaylist(val faixas: List<Faixa>) : Folha
+    data class RenomearPlaylist(val playlist: Playlist) : Folha
+    data class ApagarPlaylist(val playlist: Playlist) : Folha
+    data object Fila : Folha
+    data object Dormir : Folha
+}
+
+/** Onde o usuário está no app. */
+@Stable
+class Navegador {
+    var aba by mutableStateOf(Aba.INICIO)
+    val pilha = mutableStateListOf<Destino>()
+    var player by mutableStateOf(false)
+    var verLetra by mutableStateOf(false)
+    var folha by mutableStateOf<Folha?>(null)
+    val recados = SnackbarHostState()
+
+    val podeVoltar get() = player || pilha.isNotEmpty() || aba != Aba.INICIO
+
+    fun abrir(destino: Destino) {
+        player = false
+        folha = null
+        if (pilha.lastOrNull() != destino) pilha += destino
+    }
+
+    fun irPara(nova: Aba) {
+        pilha.clear()
+        aba = nova
+    }
+
+    fun voltar() {
+        when {
+            player -> player = false
+            pilha.isNotEmpty() -> pilha.removeAt(pilha.lastIndex)
+            else -> aba = Aba.INICIO
+        }
+    }
+}
