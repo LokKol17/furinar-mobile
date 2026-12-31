@@ -26,6 +26,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.util.concurrent.Executors
 
+/** O carro e o assistente do Google: nem todo celular os trata como parte do sistema. */
+private val CONHECIDOS = setOf(
+    "com.google.android.projection.gearhead", "com.google.android.googlequicksearchbox", "com.google.android.carassistant",
+)
+
+private val MediaSession.ControllerInfo.confiavel get() = isTrusted || (isPackageNameVerified && packageName in CONHECIDOS)
+
 /**
  * Mostra o [Tocador] ao sistema: notificação, tela de bloqueio, fone, relógio e
  * carro. É também o que deixa a música viva com o app fechado.
@@ -81,7 +88,7 @@ class ServicoMusica : MediaLibraryService() {
     private inner class Portaria : MediaLibrarySession.Callback {
         override fun onConnect(sessao: MediaSession, quem: MediaSession.ControllerInfo): MediaSession.ConnectionResult =
             MediaSession.ConnectionResult.AcceptedResultBuilder(sessao, quem).apply {
-                if (!quem.isTrusted) {
+                if (!quem.confiavel) {
                     setAvailableSessionCommands(MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS)
                 } else {
                     setAvailablePlayerCommands(
@@ -100,7 +107,7 @@ class ServicoMusica : MediaLibraryService() {
         override fun onSetMediaItems(
             sessao: MediaSession, quem: MediaSession.ControllerInfo, itens: List<MediaItem>, indice: Int, posicaoMs: Long,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
-            if (quem.isTrusted) itens.getOrNull(indice.coerceAtLeast(0))?.let { item ->
+            if (quem.confiavel) itens.getOrNull(indice.coerceAtLeast(0))?.let { item ->
                 app.escopo.launch { app.acervo.pedido(item)?.let { (lista, i) -> app.tocador.tocar(lista, i) } }
             }
             return Futures.immediateFailedFuture(UnsupportedOperationException())
@@ -118,23 +125,23 @@ class ServicoMusica : MediaLibraryService() {
         }
 
         override fun onGetLibraryRoot(sessao: MediaLibrarySession, quem: MediaSession.ControllerInfo, params: LibraryParams?) =
-            Futures.immediateFuture(if (quem.isTrusted) LibraryResult.ofItem(app.acervo.raiz, params) else negado())
+            Futures.immediateFuture(if (quem.confiavel) LibraryResult.ofItem(app.acervo.raiz, params) else negado())
 
         override fun onGetItem(sessao: MediaLibrarySession, quem: MediaSession.ControllerInfo, id: String): ListenableFuture<LibraryResult<MediaItem>> = futuro {
-            if (!quem.isTrusted) negado() else app.acervo.item(id)?.let { LibraryResult.ofItem(it, null) } ?: LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
+            if (!quem.confiavel) negado() else app.acervo.item(id)?.let { LibraryResult.ofItem(it, null) } ?: LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
         }
 
         override fun onGetChildren(
             sessao: MediaLibrarySession, quem: MediaSession.ControllerInfo, id: String, pagina: Int, tamanho: Int, params: LibraryParams?,
         ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = futuro {
-            if (!quem.isTrusted) negado()
+            if (!quem.confiavel) negado()
             else app.acervo.filhos(id)?.let { LibraryResult.ofItemList(it.pagina(pagina, tamanho), params) } ?: LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
         }
 
         override fun onSearch(
             sessao: MediaLibrarySession, quem: MediaSession.ControllerInfo, consulta: String, params: LibraryParams?,
         ): ListenableFuture<LibraryResult<Void>> = futuro {
-            if (!quem.isTrusted) return@futuro negado()
+            if (!quem.confiavel) return@futuro negado()
             sessao.notifySearchResultChanged(quem, consulta, app.acervo.buscar(consulta).size, params)
             LibraryResult.ofVoid(params)
         }
@@ -142,7 +149,7 @@ class ServicoMusica : MediaLibraryService() {
         override fun onGetSearchResult(
             sessao: MediaLibrarySession, quem: MediaSession.ControllerInfo, consulta: String, pagina: Int, tamanho: Int, params: LibraryParams?,
         ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = futuro {
-            if (!quem.isTrusted) negado() else LibraryResult.ofItemList(app.acervo.buscar(consulta).pagina(pagina, tamanho), params)
+            if (!quem.confiavel) negado() else LibraryResult.ofItemList(app.acervo.buscar(consulta).pagina(pagina, tamanho), params)
         }
 
         private fun <T : Any> negado(): LibraryResult<T> = LibraryResult.ofError(SessionError.ERROR_PERMISSION_DENIED)

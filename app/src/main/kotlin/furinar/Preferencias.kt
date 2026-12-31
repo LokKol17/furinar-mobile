@@ -56,6 +56,7 @@ class Preferencias(contexto: Context) {
 
     /** Já houve uma fila, que pode ser retomada. */
     val temFila get() = sp.contains("fila_indice")
+    fun esquecerFila() = sp.edit { remove("fila_indice") }
     var filaIndice: Int
         get() = sp.getInt("fila_indice", 0)
         set(v) = sp.edit { putInt("fila_indice", v) }

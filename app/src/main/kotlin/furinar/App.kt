@@ -58,6 +58,7 @@ class App : Application(), SingletonImageLoader.Factory {
 
     /** Sai da conta e apaga tudo o que veio dela. Nada muda no servidor. */
     suspend fun sairDoServidor() {
+        tocador.semServidor()
         armazem.apagarTudo()
         servidor.sair()
         withContext(Dispatchers.IO) { limparCapas(this@App, tudo = true) }

@@ -206,6 +206,27 @@ class Tocador(
         filaMudou()
     }
 
+    /** O servidor foi desconectado: o que só estava lá sai da fila, e o som para se era de lá. */
+    fun semServidor() {
+        val fica = fila.filter { it.faixa.noCelular }
+        if (fica.size == fila.size) return
+        val atual = fila[pos]
+        if (atual.faixa.noCelular) {
+            fila = fica
+            pos = fica.indexOf(atual)
+            return filaMudou()
+        }
+        player.pause()
+        if (fica.isNotEmpty()) return carregar(fica, fila.take(pos).count { it.faixa.noCelular }.coerceAtMost(fica.lastIndex))
+        encerrarSaida()
+        fila = emptyList()
+        pos = 0
+        player.stop()
+        player.clearMediaItems()
+        preferencias.esquecerFila()
+        filaMudou()
+    }
+
     fun irParaFila(chave: Long) {
         val i = fila.indexOfFirst { it.chave == chave }
         if (i < 0) return
@@ -388,7 +409,7 @@ class Tocador(
         val indice = preferencias.filaIndice
         val existe = guardada.map { porChave[it.first] }
         val nova = guardada.zip(existe).mapNotNull { (g, f) -> f?.let { nova(it, g.second) } }
-        if (nova.isEmpty()) return
+        if (nova.isEmpty()) return preferencias.esquecerFila()
         val sumiu = existe.getOrNull(indice) == null
         val i = existe.take(indice).count { it != null }.coerceAtMost(nova.size - 1)
         // Uma do servidor só começa a baixar quando o usuário mandar tocar

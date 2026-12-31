@@ -134,7 +134,7 @@ Ordem de procura: `.lrc` ao lado do arquivo, letra embutida, servidor (`getLyric
 - Favoritas e playlists do servidor vão e voltam. Mudança feita offline entra numa fila e segue depois; em conflito vale a mais recente. Playlist de outra pessoa ou inteligente é só leitura.
 - Escutas são avisadas ao servidor (`scrobble`), com fila offline.
 - Sem rede e sem cache: avisa e para. Faixa que sumiu do servidor: avisa e pula.
-- Testado no Navidrome 0.60.3 do usuário e num servidor falso nos testes automáticos. Nada de escrita no servidor real sem ele pedir.
+- Testado num Navidrome de teste e num servidor falso nos testes automáticos. Nada de escrita no servidor real sem ele pedir.
 
 ## 6. Por dentro
 
@@ -199,5 +199,18 @@ Todas em decisões de quem constrói; nada do que o usuário pediu ou escolheu m
 
 - **Dois módulos em vez de um.** A máquina de build é lenta; a lógica pura em `nucleo` é testada em segundos, sem Android nem emulador.
 - **SQLite direto em vez de Room.** O Room gera código a cada build.
-- **Ganho só reduz (etapa 1).** O ajuste de volume é aplicado no player, que não passa de 100%. Faixas gravadas muito baixas não são aumentadas. Rever junto com o crossfade, na etapa 4.
+- **Ganho só reduz (etapa 1).** O ajuste de volume é aplicado no player, que não passa de 100%. Faixas gravadas muito baixas não são aumentadas.
 - **Aleatório é um só:** todas uma vez antes de repetir, começando pela faixa atual. O sorteio puro do desktop fica de fora.
+- **`HttpURLConnection` e `org.json`** no lugar de OkHttp e de um gerador de código: menos dependências e build mais rápido.
+- **"Tocar" num álbum ou playlist desliga o aleatório;** "Embaralhar" o liga.
+- **Dormir no fim da música** para sem baixar o volume antes; por tempo, baixa nos últimos 30 s.
+- **Sem rolagem rápida nem arrastar para reordenar** a fila e as playlists nesta versão.
+- **Certificados instalados pelo usuário** valem para o servidor de música, e só para ele; os outros serviços exigem HTTPS com certificado do sistema.
+- **Favoritas e playlists que já existiam no celular** não são enviadas ao servidor ao conectar. Uma playlist nova só vai para lá com "Guardar no servidor".
+- **Baixadas que somem do servidor** continuam no celular.
+- **Vídeos** ficam em pastas que o usuário escolhe, sem pedir acesso à galeria. O nome do arquivo dá o título e o artista; as etiquetas do MKV não são lidas.
+- **Letra sobre o vídeo** começa ligada.
+- **Last.fm com a chave do próprio usuário,** como no desktop: o app não carrega uma chave que alguém possa extrair.
+- **Android Auto:** a biblioteca só é mostrada a quem o Android reconhece como confiável, ao carro e ao assistente do Google. As capas saem por endereços sorteados.
+- **Widget** feito com `RemoteViews`, sem a biblioteca Glance.
+- **O app não pede a permissão de notificações.** Os controles de mídia aparecem sem ela.
