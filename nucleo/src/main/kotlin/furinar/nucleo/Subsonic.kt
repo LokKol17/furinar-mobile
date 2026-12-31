@@ -355,7 +355,7 @@ private fun recusa(erro: JSONObject?): ErroServidor = when (val codigo = erro?.o
 }
 
 /** As mensagens do sistema trazem o nome do servidor: só o tipo do erro passa. */
-private fun traduzir(e: IOException): IOException = when {
+internal fun traduzir(e: IOException): IOException = when {
     e is ErroServidor -> e
     e is SocketTimeoutException -> ErroServidor(ErroServidor.Tipo.TEMPO_ESGOTADO)
     // A leitura foi interrompida por quem pediu
@@ -366,7 +366,7 @@ private fun traduzir(e: IOException): IOException = when {
     else -> ErroServidor(ErroServidor.Tipo.SEM_CONEXAO)
 }
 
-private fun lerTudo(entrada: InputStream, limite: Int): ByteArray {
+internal fun lerTudo(entrada: InputStream, limite: Int): ByteArray {
     val saida = ByteArrayOutputStream()
     val pedaco = ByteArray(32 * 1024)
     while (saida.size() < limite) {
