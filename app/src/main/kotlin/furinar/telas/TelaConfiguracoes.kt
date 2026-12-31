@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -45,6 +46,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import furinar.BuildConfig
 import furinar.Preferencias
 import furinar.R
+import furinar.biblioteca.escreverArquivo
+import furinar.biblioteca.lerArquivoDeCopia
+import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun TelaConfiguracoes(nav: Navegador) {
@@ -67,6 +74,28 @@ fun TelaConfiguracoes(nav: Navegador) {
     val eqGanhos by p.eqGanhos.fluxo.collectAsStateWithLifecycle()
     val telaAcesa by p.telaAcesa.fluxo.collectAsStateWithLifecycle()
     val escolherLrc = lembrarEscolhaDeLrc()
+    val continuar by p.continuarTocando.fluxo.collectAsStateWithLifecycle()
+    val recursos = LocalResources.current
+    // Do app, e não da tela: sair dela não interrompe
+    val guardarCopia = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { arquivo ->
+        if (arquivo != null) app.escopo.launch {
+            val texto = app.biblioteca.copiar()
+            val deu = withContext(Dispatchers.IO) { escreverArquivo(contexto.applicationContext, arquivo, texto) }
+            nav.recado(recursos.getString(if (deu) R.string.copia_feita else R.string.copia_falhou))
+        }
+    }
+    val reporCopia = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { arquivo ->
+        if (arquivo != null) app.escopo.launch {
+            val r = withContext(Dispatchers.IO) { lerArquivoDeCopia(contexto.applicationContext, arquivo) }?.let { app.biblioteca.repor(it) }
+            nav.recado(
+                when {
+                    r == null -> recursos.getString(R.string.copia_invalida)
+                    r.first == r.second -> recursos.getString(R.string.copia_reposta)
+                    else -> recursos.getString(R.string.copia_reposta_parte, r.first, r.second)
+                },
+            )
+        }
+    }
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         TopoComVolta(nav, stringResource(R.string.configuracoes))
@@ -87,6 +116,7 @@ fun TelaConfiguracoes(nav: Navegador) {
                     R.string.transicao, listOf(0, 3, 6, 10).map { it to if (it == 0) stringResource(R.string.transicao_sem) else stringResource(R.string.segundos, it) },
                     transicao, detalhe = R.string.transicao_texto,
                 ) { p.transicao.valor = it }
+                Chave(R.string.continuar_tocando, R.string.continuar_tocando_texto, continuar) { p.continuarTocando.valor = it }
                 Chave(R.string.nivelar, R.string.nivelar_texto, nivelar) { p.nivelarVolume.valor = it }
                 LinhaDeMenu(null, stringResource(R.string.som_para), detalhe = stringResource(R.string.som_para_texto)) {
                     val app = Uri.fromParts("package", contexto.packageName, null)
@@ -120,6 +150,13 @@ fun TelaConfiguracoes(nav: Navegador) {
                 }
             }
             item {
+                Secao(R.string.copia)
+                LinhaDeMenu(null, stringResource(R.string.copia_guardar), detalhe = stringResource(R.string.copia_guardar_texto)) {
+                    runCatching { guardarCopia.launch("furinar-${LocalDate.now()}.json") }
+                }
+                LinhaDeMenu(null, stringResource(R.string.copia_repor), detalhe = stringResource(R.string.copia_repor_texto)) {
+                    runCatching { reporCopia.launch(arrayOf("*/*")) }
+                }
                 Secao(R.string.sobre)
                 Text(
                     stringResource(R.string.sobre_texto, BuildConfig.VERSION_NAME), Modifier.padding(horizontal = 24.dp),

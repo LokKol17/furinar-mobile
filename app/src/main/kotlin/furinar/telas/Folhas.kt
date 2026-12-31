@@ -53,6 +53,7 @@ import furinar.R
 import furinar.biblioteca.Adicao
 import furinar.biblioteca.Faixa
 import furinar.nucleo.ErroServidor
+import furinar.nucleo.chaveDoGenero
 import furinar.servidor.ServicoDownloads
 import furinar.som.Sono
 import kotlinx.coroutines.CoroutineScope
@@ -80,8 +81,8 @@ fun Folhas(nav: Navegador) {
             title = { Text(stringResource(R.string.sair_do_servidor)) },
             text = { Text(stringResource(R.string.sair_do_servidor_texto)) },
         )
-        Folha.Fila -> Subindo(fechar) { FolhaFila() }
-        is Folha.OrdenarPlaylist -> Subindo(fechar) { FolhaDaOrdem(f.playlist) }
+        Folha.Fila -> Subindo(fechar, inteira = true) { FolhaFila() }
+        is Folha.OrdenarPlaylist -> Subindo(fechar, inteira = true) { FolhaDaOrdem(f.playlist) }
         Folha.Dormir -> Subindo(fechar, inteira = true) { Dormir(fechar) }
         Folha.Som -> Subindo(fechar, inteira = true) { FolhaSom() }
         is Folha.NovaPlaylist -> DialogoDeNome(R.string.nova_playlist, "", R.string.criar, fechar, app.servidor.conta.value != null) { nome, noServidor ->
@@ -146,6 +147,9 @@ private fun MenuDaFaixa(nav: Navegador, f: Folha.DaFaixa, escopo: CoroutineScope
         LinhasDeDownload(nav, listOf(faixa), recado)
         if (faixa.album != null) LinhaDeMenu(Icones.disco, stringResource(R.string.ir_album), detalhe = faixa.album) { nav.abrir(Destino.DoAlbum(faixa.albumChave)) }
         if (faixa.artista != null && !faixa.video) LinhaDeMenu(Icones.pessoa, stringResource(R.string.ir_artista), detalhe = faixa.artista) { nav.abrir(Destino.DoArtista(faixa.artista)) }
+        faixa.generos.firstOrNull()?.let { g ->
+            LinhaDeMenu(Icones.nota, stringResource(R.string.ir_genero), detalhe = g) { nav.abrir(Destino.DoGenero(chaveDoGenero(g))) }
+        }
         if (f.playlist?.soLeitura == false) LinhaDeMenu(Icones.fechar, stringResource(R.string.tirar_playlist)) {
             nav.folha = null
             escopo.launch { app.biblioteca.tirar(f.playlist, faixa) }

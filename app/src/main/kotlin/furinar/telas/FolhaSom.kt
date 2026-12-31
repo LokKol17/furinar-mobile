@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
@@ -109,14 +107,7 @@ fun FolhaSom() {
             if (agora[i] != db || !ligado) usar(agora.mapIndexed { k, g -> if (k == i) db else g })
         }
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PRONTOS.forEach { (nome, valores) -> 
-                FilterChip(
-                    ligado && valores == ganhos, { usar(valores) }, { Text(stringResource(nome)) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                )
-            }
+            PRONTOS.forEach { (nome, valores) -> Etiqueta(stringResource(nome), ligado && valores == ganhos) { usar(valores) } }
         }
         Text(
             stringResource(R.string.eq_texto), Modifier.padding(horizontal = 24.dp),

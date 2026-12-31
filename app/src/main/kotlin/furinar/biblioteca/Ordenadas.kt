@@ -65,6 +65,8 @@ class Ordenadas(biblioteca: Biblioteca, armazem: Armazem, preferencias: Preferen
         }
     }
 
+    val generos = agrupadas(biblioteca.generos, ::agruparGeneros).flowOn(Dispatchers.Default).stateIn(escopo, SharingStarted.Lazily, null)
+
     private fun <T, R> juntar(lista: Flow<T>, ordem: Flow<String>, conta: (T, String) -> R): StateFlow<R?> =
         combine(lista, ordem, conta).flowOn(Dispatchers.Default).stateIn(escopo, SharingStarted.Lazily, null)
 }

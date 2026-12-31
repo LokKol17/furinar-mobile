@@ -56,9 +56,33 @@ class Preferencias(contexto: Context) {
     /** A tela não apaga com a letra sincronizada aberta e tocando. */
     val telaAcesa = logica("tela_acesa", false)
 
+    /** No fim da fila, segue com músicas parecidas. */
+    val continuarTocando = logica("continuar_tocando", true)
+
     val aleatorio = logica("aleatorio", false)
     val repetir = texto("repetir", "")
     val pediuPermissao = logica("pediu_permissao", false)
+
+    private val logicasDaCopia = mapOf(
+        "letras_da_internet" to letrasDaInternet, "nivelar_volume" to nivelarVolume, "letra_no_video" to letraNoVideo,
+        "adiantar_nos_dados" to adiantarNosDados, "avisar_servidor" to avisarServidor, "eq_ligado" to eqLigado,
+        "tela_acesa" to telaAcesa, "continuar_tocando" to continuarTocando,
+    )
+    private val textosDaCopia = mapOf(
+        "ordem_musicas" to ordemMusicas, "ordem_albuns" to ordemAlbuns, "ordem_artistas" to ordemArtistas, "origem" to origem, "eq_ganhos" to eqGanhos,
+    )
+
+    /** Os ajustes que fazem sentido em outro celular: sem pastas, contas nem permissões. */
+    fun copiar(): Map<String, Any> =
+        logicasDaCopia.mapValues { it.value.valor } + textosDaCopia.mapValues { it.value.valor } + ("transicao" to transicao.valor) + ("limite_mb" to limiteMb.valor)
+
+    /** Põe os de uma cópia; o que não serve é ignorado. */
+    fun repor(ajustes: Map<String, Any>) {
+        logicasDaCopia.forEach { (k, p) -> (ajustes[k] as? Boolean)?.let { p.valor = it } }
+        textosDaCopia.forEach { (k, p) -> (ajustes[k] as? String)?.let { p.valor = it } }
+        (ajustes["transicao"] as? Int)?.takeIf { it in 0..10 }?.let { transicao.valor = it }
+        (ajustes["limite_mb"] as? Int)?.takeIf { it in 100..1_000_000 }?.let { limiteMb.valor = it }
+    }
 
     /** Já houve uma fila, que pode ser retomada. */
     val temFila get() = sp.contains("fila_indice")

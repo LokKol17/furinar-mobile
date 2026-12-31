@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -28,6 +29,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -35,11 +38,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,7 +78,7 @@ import furinar.nucleo.inicial
 import furinar.servidor.Sincronia
 import kotlinx.coroutines.launch
 
-private val GUIAS = listOf(R.string.musicas, R.string.albuns, R.string.artistas, R.string.playlists, R.string.videos)
+private val GUIAS = listOf(R.string.musicas, R.string.albuns, R.string.artistas, R.string.generos, R.string.playlists, R.string.videos)
 
 @Composable
 fun TelaBiblioteca(nav: Navegador) {
@@ -95,8 +101,10 @@ fun TelaBiblioteca(nav: Navegador) {
             Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(start = 10.dp)) {
                 GUIAS.forEachIndexed { i, nome ->
                     val ligada = paginas.currentPage == i
+                    val aVista = remember { BringIntoViewRequester() }
+                    LaunchedEffect(ligada) { if (ligada) aVista.bringIntoView() }
                     Column(
-                        Modifier.selectable(ligada, role = Role.Tab) { escopo.launch { paginas.animateScrollToPage(i) } }.padding(horizontal = 10.dp).height(48.dp),
+                        Modifier.bringIntoViewRequester(aVista).selectable(ligada, role = Role.Tab) { escopo.launch { paginas.animateScrollToPage(i) } }.padding(horizontal = 10.dp).height(48.dp),
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                     ) {
                         Text(
@@ -111,7 +119,7 @@ fun TelaBiblioteca(nav: Navegador) {
                     }
                 }
             }
-            if (conta != null && paginas.currentPage < 3) BotaoDeOrigem()
+            if (conta != null && paginas.currentPage < 4) BotaoDeOrigem()
             BotaoDeOrdem(paginas.currentPage)
         }
         Puxar {
@@ -124,7 +132,8 @@ fun TelaBiblioteca(nav: Navegador) {
                     }
                     1 -> GradeDeAlbuns(nav)
                     2 -> ListaDeArtistas(nav)
-                    3 -> ListaDePlaylists(nav)
+                    3 -> ListaDeGeneros(nav)
+                    4 -> ListaDePlaylists(nav)
                     else -> ListaDeVideos(nav)
                 }
             }
@@ -278,6 +287,41 @@ private fun ListaDeArtistas(nav: Navegador) {
         RolagemRapida(rolagem) { i -> if (ordemDe<OrdemArtistas>(ordem) == OrdemArtistas.NOME) inicial(lista.getOrNull(i)?.nome) else null }
     }
 }
+
+@Composable
+private fun ListaDeGeneros(nav: Navegador) {
+    val app = lembrarApp()
+    val generos by app.ordenadas.generos.collectAsStateWithLifecycle()
+    val decadas by app.biblioteca.decadas.collectAsStateWithLifecycle()
+    val lista = generos ?: return
+    if (lista.isEmpty() && decadas.isEmpty()) return Rolavel { Vazio(stringResource(R.string.sem_generos), stringResource(R.string.sem_generos_dica)) }
+    val rolagem = rememberLazyListState()
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), rolagem, contentPadding = PaddingValues(bottom = 16.dp)) {
+            if (decadas.isNotEmpty()) item(key = "decadas") {
+                LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(decadas.keys.toList()) { d -> Etiqueta(nomeDaDecada(d), false) { nav.abrir(Destino.DaDecada(d)) } }
+                }
+            }
+            items(lista, key = { it.chave }) { g ->
+                LinhaComCapa(g.faixas.first(), g.nome, pluralStringResource(R.plurals.n_musicas, g.faixas.size, g.faixas.size)) { nav.abrir(Destino.DoGenero(g.chave)) }
+            }
+        }
+        RolagemRapida(rolagem) { null }
+    }
+}
+
+/** "Anos 90", e "Anos 2000" para não confundir com 1900. */
+@Composable
+fun nomeDaDecada(d: Int): String = stringResource(R.string.anos, if (d in 1920..1999) "${d % 100}" else "$d")
+
+@Composable
+fun Etiqueta(texto: String, ligada: Boolean, aoTocar: () -> Unit) = FilterChip(
+    ligada, aoTocar, { Text(texto) },
+    colors = FilterChipDefaults.filterChipColors(
+        selectedContainerColor = MaterialTheme.colorScheme.primary, selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+    ),
+)
 
 @Composable
 fun LinhaDeArtista(artista: Artista, aoTocar: () -> Unit) =

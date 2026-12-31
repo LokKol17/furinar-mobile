@@ -36,6 +36,7 @@ data class Faixa(
     /** Se também está no servidor; numa faixa só do servidor, sempre. */
     val remota: Remota? = null,
     val video: Boolean = false,
+    val generos: List<String> = emptyList(),
 ) {
     val noCelular get() = !chave.startsWith(DO_SERVIDOR)
     val pasta: String get() = chave.substringBeforeLast('/', "")
@@ -53,6 +54,10 @@ data class Album(val chave: String, val nome: String, val artista: String?, val 
 data class Artista(val nome: String, val faixas: List<Faixa>) {
     val busca: String by lazy(LazyThreadSafetyMode.PUBLICATION) { normalizarBusca(nome) }
 }
+
+/** [chave] junta as grafias; [nome] é a mais comum delas. */
+@Immutable
+data class Genero(val chave: String, val nome: String, val faixas: List<Faixa>)
 
 /** `loc:<número>` para as do celular, `srv:<id>` para as do servidor. */
 @Immutable

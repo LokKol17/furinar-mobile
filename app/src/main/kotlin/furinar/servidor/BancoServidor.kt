@@ -7,6 +7,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import furinar.nucleo.FaixaRemota
 import furinar.nucleo.PlaylistRemota
+import furinar.nucleo.lerGeneros
 import org.json.JSONArray
 
 /** Um arquivo do servidor guardado no celular, inteiro ou pela metade. */
@@ -28,7 +29,7 @@ class Envio(val numero: Long, val tipo: Tipo, val dados: List<String>) {
  * A cópia da biblioteca do servidor. Um arquivo à parte: fica fora do backup, e
  * sair da conta é apagar tudo daqui. Bloqueia.
  */
-class BancoServidor(contexto: Context) : SQLiteOpenHelper(contexto, "servidor.db", null, 1) {
+class BancoServidor(contexto: Context) : SQLiteOpenHelper(contexto, "servidor.db", null, 2) {
     init {
         setWriteAheadLoggingEnabled(true)
     }
@@ -37,7 +38,7 @@ class BancoServidor(contexto: Context) : SQLiteOpenHelper(contexto, "servidor.db
         db.execSQL(
             "CREATE TABLE faixas(id TEXT PRIMARY KEY, titulo TEXT NOT NULL, artista TEXT, album TEXT, album_id TEXT, " +
                 "numero INTEGER NOT NULL, ano INTEGER NOT NULL, duracao INTEGER NOT NULL, adicionada INTEGER NOT NULL, " +
-                "ganho REAL, tamanho INTEGER NOT NULL, sufixo TEXT NOT NULL, capa TEXT) WITHOUT ROWID",
+                "ganho REAL, tamanho INTEGER NOT NULL, sufixo TEXT NOT NULL, capa TEXT, generos TEXT) WITHOUT ROWID",
         )
         db.execSQL("CREATE TABLE estrelas(id TEXT PRIMARY KEY, quando INTEGER NOT NULL) WITHOUT ROWID")
         db.execSQL("CREATE TABLE playlists(id TEXT PRIMARY KEY, nome TEXT NOT NULL, so_leitura INTEGER NOT NULL) WITHOUT ROWID")
@@ -46,7 +47,10 @@ class BancoServidor(contexto: Context) : SQLiteOpenHelper(contexto, "servidor.db
         db.execSQL("CREATE TABLE envios(numero INTEGER PRIMARY KEY AUTOINCREMENT, tipo TEXT NOT NULL, dados TEXT NOT NULL)")
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, antiga: Int, nova: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, antiga: Int, nova: Int) {
+        // Vazia até a próxima busca no servidor
+        if (antiga < 2) db.execSQL("ALTER TABLE faixas ADD COLUMN generos TEXT")
+    }
 
     private inline fun <T> ler(sql: String, vararg args: String, linha: (Cursor) -> T): List<T> =
         readableDatabase.rawQuery(sql, args).use { c -> buildList(c.count) { while (c.moveToNext()) add(linha(c)) } }
@@ -63,17 +67,17 @@ class BancoServidor(contexto: Context) : SQLiteOpenHelper(contexto, "servidor.db
     }
 
     fun faixas(): List<FaixaRemota> = ler(
-        "SELECT id, titulo, artista, album, album_id, numero, ano, duracao, adicionada, ganho, tamanho, sufixo, capa FROM faixas",
+        "SELECT id, titulo, artista, album, album_id, numero, ano, duracao, adicionada, ganho, tamanho, sufixo, capa, generos FROM faixas",
     ) { c ->
         FaixaRemota(
             c.getString(0), c.getString(1), c.getString(2), c.getString(3), c.getString(4), c.getInt(5), c.getInt(6), c.getInt(7),
-            c.getLong(8), if (c.isNull(9)) null else c.getFloat(9), c.getLong(10), c.getString(11), c.getString(12),
+            c.getLong(8), if (c.isNull(9)) null else c.getFloat(9), c.getLong(10), c.getString(11), c.getString(12), lerGeneros(c.getString(13)),
         )
     }
 
     fun trocarFaixas(faixas: List<FaixaRemota>) = transacao {
         delete("faixas", null, null)
-        compileStatement("INSERT OR REPLACE INTO faixas VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)").use { s ->
+        compileStatement("INSERT OR REPLACE INTO faixas VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)").use { s ->
             for (f in faixas) {
                 s.clearBindings()
                 s.bindString(1, f.id)
@@ -89,6 +93,7 @@ class BancoServidor(contexto: Context) : SQLiteOpenHelper(contexto, "servidor.db
                 s.bindLong(11, f.tamanho)
                 s.bindString(12, f.sufixo)
                 f.capa?.let { s.bindString(13, it) }
+                if (f.generos.isNotEmpty()) s.bindString(14, f.generos.joinToString(";"))
                 s.executeInsert()
             }
         }

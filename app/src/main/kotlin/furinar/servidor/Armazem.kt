@@ -157,6 +157,20 @@ class Armazem(
         ids.forEach { arquivo(it).delete() }
     }
 
+    /** O arquivo de [de] vira o de [para]. Não mexe no que está em uso. Bloqueia. */
+    fun passar(de: String, para: String): Boolean {
+        if (de in emUso || para in emUso || synchronized(baixas) { de in baixas || para in baixas }) return false
+        val dela = banco.arquivo(de) ?: return false
+        if (completo(para) == null && !arquivo(de).renameTo(arquivo(para))) return false
+        synchronized(banco) {
+            banco.guardarArquivos(mapOf(para to dela))
+            banco.esquecerArquivos(listOf(de))
+            _guardadas.update { it - de + (para to dela) }
+        }
+        arquivo(de).delete()
+        return true
+    }
+
     /** Apaga o que só estava guardado por ter tocado. */
     suspend fun esvaziar() = tirar(_guardadas.value.filter { (id, g) -> !g.fixada && id !in emUso }.keys)
 

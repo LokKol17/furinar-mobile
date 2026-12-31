@@ -88,9 +88,14 @@ private class Arrasto(val lista: LazyListState, inicial: List<NaFila>) {
 
 @Composable
 fun FolhaFila() {
-    val tocador = lembrarApp().tocador
+    val app = lembrarApp()
+    val tocador = app.tocador
     val estado by tocador.estado.collectAsStateWithLifecycle()
-    Text(stringResource(R.string.fila), Modifier.padding(start = 24.dp, bottom = 8.dp), style = TituloSecao)
+    val continuar by app.preferencias.continuarTocando.fluxo.collectAsStateWithLifecycle()
+    Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.fila), Modifier.weight(1f), style = TituloSecao)
+        Etiqueta(stringResource(R.string.continuar_tocando), continuar) { app.preferencias.continuarTocando.valor = !continuar }
+    }
     ListaDeArrastar(
         estado.fila, estado.posicao, aoMover = { chave, para -> tocador.mover(chave, para); tocador.estado.value.fila },
         aoTocar = tocador::irParaFila, aoTirar = tocador::tirarDaFila,
@@ -124,7 +129,7 @@ fun FolhaDaOrdem(playlist: Playlist) {
 private fun ListaDeArrastar(
     itens: List<NaFila>, posicao: Int, aoMover: (Long, Int) -> List<NaFila>, aoTocar: ((Long) -> Unit)? = null, aoTirar: ((Long) -> Unit)? = null,
 ) {
-    val lista = rememberLazyListState(initialFirstVisibleItemIndex = posicao.coerceAtLeast(0))
+    val lista = rememberLazyListState(initialFirstVisibleItemIndex = (posicao - 1).coerceAtLeast(0))
     val arrasto = remember { Arrasto(lista, itens) }
     val atual = itens.getOrNull(posicao)?.chave
     val suave = MaterialTheme.colorScheme.onSurfaceVariant
@@ -184,7 +189,7 @@ private fun ListaDeArrastar(
                         n.faixa.titulo, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = if (esta) FontWeight.SemiBold else FontWeight.Normal,
                         color = if (esta) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = if (i < onde) .6f else 1f),
                     )
-                    Text(n.faixa.artista ?: stringResource(R.string.artista_desconhecido), color = suave, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text((n.faixa.artista ?: stringResource(R.string.artista_desconhecido)).let { if (n.sugerida) stringResource(R.string.sugerida, it) else it }, color = suave, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (!esta && aoTirar != null) Botao(Icones.fechar, stringResource(R.string.tirar_da_fila, n.faixa.titulo), cor = suave, tamanho = 19.dp) { aoTirar(n.chave) }
             }

@@ -27,11 +27,14 @@ import furinar.biblioteca.Biblioteca
 import furinar.biblioteca.Faixa
 import furinar.nucleo.EQ_PLANO
 import furinar.nucleo.ErroServidor
+import furinar.nucleo.Perfil
 import furinar.nucleo.fatorDoSono
 import furinar.nucleo.lerEq
 import furinar.nucleo.ordemAleatoria
+import furinar.nucleo.parecidas
 import furinar.servidor.Armazem
 import furinar.servidor.FabricaDeFontes
+import furinar.servidor.Rede
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -62,6 +65,10 @@ private const val ESCUTA_MAXIMA_MS = 4 * 60_000L
 /** Quanto antes da transição o outro player começa a carregar. */
 private const val PREPARO_MS = 12_000L
 
+/** Quantas parecidas entram quando a fila chega na última. */
+private const val PARECIDAS = 10
+private const val RECENTE_MS = 24 * 3_600_000L
+
 /** Uma posição guardada a menos disto do fim é a de uma música que terminou. */
 private const val NO_FIM_MS = 1_500L
 
@@ -84,6 +91,7 @@ class Tocador(
     private val armazem: Armazem,
     private val escopo: CoroutineScope,
     private val escutas: Escutas,
+    private val rede: Rede,
 ) {
     /** O que o equalizador aplica, lido na thread do som. */
     @Volatile
@@ -135,8 +143,10 @@ class Tocador(
     /** Quantas vezes o decodificador de vídeo caiu nesta faixa. */
     private var falhasDeImagem = 0
     private var avisouSessao = false
+    private var completando: Job? = null
 
     init {
+        escopo.launch { preferencias.continuarTocando.fluxo.drop(1).collect { if (it) completar() else semSugestoes() } }
         escopo.launch {
             combine(preferencias.eqLigado.fluxo, preferencias.eqGanhos.fluxo) { ligado, ganhos -> if (ligado) lerEq(ganhos) else EQ_PLANO }
                 .collect { ganhosEq = it }
@@ -214,7 +224,12 @@ class Tocador(
         inserir(pos + 1, faixas, fila.getOrNull(pos)?.original ?: 0)
     }
 
-    fun porNaFila(faixas: List<Faixa>) = inserir(fila.size, faixas, (fila.maxOfOrNull { it.original } ?: -1) + 1)
+    fun porNaFila(faixas: List<Faixa>) {
+        // O que o usuário escolhe vem antes do que o app sugeriu
+        val sugeridas = fila.withIndex().indexOfFirst { (i, n) -> i > pos && n.sugerida }
+        if (sugeridas >= 0) semSugestoes()
+        inserir(fila.size, faixas, (fila.maxOfOrNull { it.original } ?: -1) + 1)
+    }
 
     fun tirarDaFila(chave: Long) {
         val i = fila.indexOfFirst { it.chave == chave }
@@ -289,6 +304,8 @@ class Tocador(
         _estado.value = _estado.value.copy(repetir = novo)
         arrumar()
         ligarRelogio()
+        // Repetir é da fila que o usuário montou
+        if (novo == Repetir.NAO) completar() else semSugestoes()
     }
 
     /** Velocidade da música, sem mudar o tom. Volta ao normal quando o app reinicia. */
@@ -315,6 +332,48 @@ class Tocador(
 
     private fun ExoPlayer.semVideo(sem: Boolean) {
         trackSelectionParameters = trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, sem).build()
+    }
+
+    // ---- continuar tocando ----
+
+    /** Na última da fila, põe músicas parecidas depois dela. */
+    private fun completar() {
+        val atual = fila.getOrNull(pos) ?: return
+        if (!preferencias.continuarTocando.valor || pos != fila.lastIndex || !player.playWhenReady || completando?.isActive == true) return
+        if (_estado.value.repetir != Repetir.NAO || atual.faixa.video) return
+        completando = escopo.launch {
+            val novas = parecidasCom(fila.subList(0, pos + 1).takeLast(5).map { it.faixa })
+            // A fila pode ter mudado enquanto isso
+            if (novas.isEmpty() || fila.lastOrNull()?.chave != atual.chave || !preferencias.continuarTocando.valor || _estado.value.repetir != Repetir.NAO) return@launch
+            val lugar = fila.maxOf { it.original } + 1
+            fila = fila + novas.mapIndexed { i, f -> nova(f, lugar + i).copy(sugerida = true) }
+            filaMudou()
+        }
+    }
+
+    /** Tira da fila as sugestões que ainda não tocaram. */
+    private fun semSugestoes() {
+        val fica = fila.filterIndexed { i, n -> i <= pos || !n.sugerida }
+        if (fica.size == fila.size) return
+        fila = fica
+        filaMudou()
+    }
+
+    private suspend fun parecidasCom(ultimas: List<Faixa>): List<Faixa> {
+        val todas = biblioteca.faixas.value.orEmpty()
+        val favoritas = biblioteca.favoritas.value
+        val escutas = biblioteca.escutas.value
+        val guardadas = armazem.guardadas.value
+        // Pela internet, só se o usuário já estava ouvindo assim, ou se ela não é cobrada
+        val daRede = rede.ligada.value && (!rede.medida || ultimas.last().let { !it.noCelular && guardadas[it.remota?.id]?.completa != true })
+        val naFila = fila.mapTo(HashSet()) { it.faixa.chave }
+        val agora = System.currentTimeMillis()
+        return withContext(Dispatchers.Default) {
+            fun perfil(f: Faixa) = Perfil(f.artista, f.generos, f.ano, f.chave in favoritas, agora - (escutas[f.chave]?.ultima ?: 0) < RECENTE_MS)
+            val servem = todas.filter { it.noCelular || daRede || guardadas[it.remota?.id]?.completa == true }
+            val fora = servem.indices.filterTo(HashSet()) { servem[it].chave in naFila }
+            parecidas(servem.map(::perfil), ultimas.map(::perfil), fora, PARECIDAS, Random).map(servem::get)
+        }
     }
 
     // ---- fila ----
@@ -424,6 +483,7 @@ class Tocador(
     private fun filaMudou() {
         arrumar()
         publicar()
+        completar()
         gravacao?.cancel()
         gravacao = escopo.launch {
             delay(500) // várias mudanças seguidas viram uma gravação
@@ -579,6 +639,7 @@ class Tocador(
         novo.play()
         arrumar()
         publicar()
+        completar()
         saindo = escopo.launch {
             try {
                 val inicio = SystemClock.elapsedRealtime()
@@ -672,6 +733,7 @@ class Tocador(
             mudouDeFaixa()
             arrumar()
             ligarRelogio()
+            completar()
         }
 
         override fun onTracksChanged(faixas: Tracks) {
@@ -691,7 +753,10 @@ class Tocador(
             if (fora) return
             if (motivo == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) dormir(null)
             // Pausa no meio da transição cala as duas
-            if (!tocar) encerrarSaida() else segurar()
+            if (!tocar) encerrarSaida() else {
+                segurar()
+                completar()
+            }
         }
 
         override fun onPositionDiscontinuity(de: Player.PositionInfo, para: Player.PositionInfo, motivo: Int) {

@@ -26,6 +26,8 @@ import kotlinx.coroutines.withContext
 
 private const val PAGINA = 500
 private val VALIDADE = TimeUnit.HOURS.toMillis(1)
+/** Aumenta quando o app passa a guardar mais de cada música: a cópia antiga é refeita. */
+private const val FORMATO = 2
 
 data class Conta(val endereco: String, val usuario: String, /** "Navidrome 0.60.3" */ val servidor: String)
 
@@ -44,6 +46,8 @@ class Servidor(
     private val banco: BancoServidor,
     private val rede: Rede,
     private val escopo: CoroutineScope,
+    /** Entrega o download de uma faixa a outra; `false` se agora não dá. */
+    private val passarDownload: (de: String, para: String) -> Boolean,
 ) {
     // Fora do backup (veja res/xml): a chave que abre a credencial não sai do aparelho
     private val sp = contexto.getSharedPreferences("servidor", Context.MODE_PRIVATE)
@@ -131,7 +135,7 @@ class Servidor(
     fun sincronizar(forcar: Boolean) {
         val agora = System.currentTimeMillis()
         if (_conta.value == null || sincronizando.isLocked) return
-        if (!forcar && agora - sp.getLong("sincronizado", 0) in 0 until VALIDADE) return
+        if (!forcar && sp.getInt("formato", 1) == FORMATO && agora - sp.getLong("sincronizado", 0) in 0 until VALIDADE) return
         if (!forcar && !rede.ligada.value) return
         escopo.launch {
             // Sem a cópia lida, a comparação com o que havia não daria certo
@@ -159,7 +163,15 @@ class Servidor(
                 val playlists = runInterruptible { c.playlists() }
                 // O que foi baixado a pedido continua, mesmo que tenha saído do servidor
                 val fixadas = banco.arquivos().filterValues { it.fixada && it.completa }.keys
-                _faixas.value.orEmpty().filter { it.id in fixadas }.forEach { tudo.putIfAbsent(it.id, it) }
+                val sumidas = _faixas.value.orEmpty().filter { it.id in fixadas && it.id !in tudo }
+                if (sumidas.isNotEmpty()) {
+                    // Um servidor refeito dá outro id à mesma música: o download passa para ela
+                    val aMesma = tudo.values.associateBy(::comoMusica)
+                    sumidas.forEach { f ->
+                        val mesma = aMesma[comoMusica(f)]
+                        if (mesma == null || !passarDownload(f.id, mesma.id)) tudo[f.id] = f
+                    }
+                }
                 if (_conta.value == null) return@withContext
                 val faixas = tudo.values.toList()
                 if (faixas != _faixas.value) {
@@ -173,13 +185,19 @@ class Servidor(
                     _estrelas.value = estrelas
                     _playlists.value = playlists
                 }
-                sp.edit { putLong("sincronizado", System.currentTimeMillis()) }
+                sp.edit {
+                    putLong("sincronizado", System.currentTimeMillis())
+                    putInt("formato", FORMATO)
+                }
             }
             Sincronia.Parada
         } catch (e: ErroServidor) {
             Sincronia.Falhou(e)
         }
     }
+
+    /** O tamanho fica de fora: mudar uma etiqueta já o muda. */
+    private fun comoMusica(f: FaixaRemota) = listOf(f.titulo, f.artista, f.album, f.numero, f.duracaoS, f.sufixo)
 
     // ---- mudanças ----
 

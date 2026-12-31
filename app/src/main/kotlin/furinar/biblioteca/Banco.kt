@@ -81,6 +81,25 @@ class Banco(contexto: Context) : SQLiteOpenHelper(contexto, "furinar.db", null, 
         }
     }
 
+    /** Junta o que veio de uma cópia ao que já existe: nada daqui se perde, e repetir não soma de novo. */
+    fun juntarCopia(favoritas: Map<String, Long>, escutas: Map<String, Escuta>, playlists: List<Pair<String, List<String>>>) {
+        val tenho = escutas()
+        transacao {
+            favoritas.forEach { (c, quando) -> execSQL("INSERT OR IGNORE INTO favoritas VALUES(?, ?)", arrayOf<Any>(c, quando)) }
+            escutas.forEach { (c, e) ->
+                val vezes = maxOf(e.vezes, tenho[c]?.vezes ?: 0)
+                val ultima = maxOf(e.ultima, tenho[c]?.ultima ?: 0)
+                execSQL("INSERT OR REPLACE INTO escutas VALUES(?, ?, ?)", arrayOf<Any>(c, vezes, ultima))
+            }
+        }
+        val existentes = playlists().associateBy { it.nome }
+        playlists.forEach { (nome, chaves) ->
+            val minha = existentes[nome]
+            if (minha == null) definirFaixas(criarPlaylist(nome), chaves)
+            else (chaves - minha.chaves.toSet()).takeIf { it.isNotEmpty() }?.let { definirFaixas(minha.id.substringAfter(':').toLong(), minha.chaves + it) }
+        }
+    }
+
     fun escutas(): Map<String, Escuta> =
         ler("SELECT caminho, vezes, ultima FROM escutas") { it.getString(0) to Escuta(it.getInt(1), it.getLong(2)) }.toMap()
 

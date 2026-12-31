@@ -15,6 +15,8 @@ sealed interface Destino {
     data class DoAlbum(val chave: String) : Destino
     data class DoArtista(val nome: String) : Destino
     data class DaPlaylist(val id: String) : Destino
+    data class DoGenero(val chave: String) : Destino
+    data class DaDecada(val ano: Int) : Destino
     data object Favoritas : Destino
     data object MaisTocadas : Destino
     data object Baixadas : Destino

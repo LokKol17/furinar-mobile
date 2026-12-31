@@ -24,7 +24,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -41,6 +44,8 @@ import furinar.R
 import furinar.biblioteca.Album
 import furinar.biblioteca.Faixa
 import furinar.biblioteca.Playlist
+import furinar.biblioteca.agruparDecadas
+import furinar.biblioteca.agruparGeneros
 import furinar.biblioteca.chaveDoServidor
 import furinar.nucleo.formatarTempo
 import furinar.servidor.ServicoDownloads
@@ -57,13 +62,22 @@ private class Grupo(
     val albuns: List<Album> = emptyList(),
     val playlist: Playlist? = null,
     val vazio: Pair<Int, Int>? = null,
+    /** Outros recortes que cabem neste: as décadas de um gênero, ou os gêneros de uma década. */
+    val recortes: List<Recorte> = emptyList(),
 )
+
+private class Recorte(val chave: String, val nome: String, val faixas: List<Faixa>)
+
+private const val MAX_RECORTES = 12
 
 /** Álbum, artista, playlist, favoritas ou mais tocadas: um cabeçalho e as faixas. */
 @Composable
 fun TelaGrupo(nav: Navegador, destino: Destino) {
     val app = lembrarApp()
-    val grupo = montar(destino)
+    val inteiro = montar(destino)
+    var recorte by rememberSaveable(destino.toString()) { mutableStateOf<String?>(null) }
+    val escolhido = inteiro?.recortes?.find { it.chave == recorte }
+    val grupo = if (escolhido == null) inteiro else inteiro.so(escolhido)
     val estado by app.tocador.estado.collectAsStateWithLifecycle()
     val favoritas by app.biblioteca.favoritas.collectAsStateWithLifecycle()
     val guardadas by app.armazem.guardadas.collectAsStateWithLifecycle()
@@ -90,7 +104,13 @@ fun TelaGrupo(nav: Navegador, destino: Destino) {
         Box(Modifier.fillMaxSize()) {
             LazyColumn(Modifier.fillMaxSize(), lista, contentPadding = PaddingValues(bottom = 16.dp)) {
                 item(key = "topo") { Cabecalho(grupo) }
-                if (destino == Destino.Baixadas) item(key = "andamento") { Baixando() }
+                if (grupo.recortes.size > 1) item(key = "recortes") {
+                LazyRow(
+                    Modifier.padding(bottom = 8.dp),
+                    contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) { items(grupo.recortes, key = { it.chave }) { r -> Etiqueta(r.nome, r.chave == recorte) { recorte = if (r.chave == recorte) null else r.chave } } }
+            }
+            if (destino == Destino.Baixadas) item(key = "andamento") { Baixando() }
                 if (grupo.albuns.isNotEmpty()) item(key = "albuns") {
                     LazyRow(
                         Modifier.padding(top = 4.dp, bottom = 12.dp),
@@ -141,6 +161,18 @@ private fun montar(destino: Destino): Grupo? {
                 vazio = R.string.playlist_vazia to R.string.playlist_vazia_dica,
             )
         }
+        is Destino.DoGenero -> {
+            val generos by b.generos.collectAsStateWithLifecycle()
+            val g = remember(generos, destino) { generos.find { it.chave == destino.chave } } ?: return null
+            val decadas = remember(g) { agruparDecadas(g.faixas) }
+            Grupo(g.nome, null, g.faixas, recortes = decadas.map { (d, faixas) -> Recorte("$d", nomeDaDecada(d), faixas) })
+        }
+        is Destino.DaDecada -> {
+            val decadas by b.decadas.collectAsStateWithLifecycle()
+            val faixas = decadas[destino.ano] ?: return null
+            val generos = remember(faixas) { agruparGeneros(faixas).take(MAX_RECORTES) }
+            Grupo(nomeDaDecada(destino.ano), null, faixas, recortes = generos.map { Recorte(it.chave, it.nome, it.faixas) })
+        }
         Destino.Favoritas -> {
             val favoritas by b.favoritas.collectAsStateWithLifecycle()
             val porChave by b.porChave.collectAsStateWithLifecycle()
@@ -174,6 +206,9 @@ private fun montar(destino: Destino): Grupo? {
         Destino.Configuracoes, Destino.Servidor, Destino.Contas, Destino.Permissao, Destino.Videos -> null
     }
 }
+
+/** "Rock" com "Anos 90" escolhido vira "Rock, Anos 90", também no nome que vai para o menu. */
+private fun Grupo.so(r: Recorte) = Grupo("$nome, ${r.nome}", detalhe, r.faixas, recortes = recortes)
 
 /** O download que está andando, com o quanto falta. */
 @Composable

@@ -22,7 +22,14 @@ sealed interface Aviso {
 
 /** Um lugar na fila. A mesma faixa pode aparecer mais de uma vez; a `chave` não. */
 @Immutable
-data class NaFila(val chave: Long, val faixa: Faixa, /** Lugar antes do aleatório. */ val original: Int)
+data class NaFila(
+    val chave: Long,
+    val faixa: Faixa,
+    /** Lugar antes do aleatório. */
+    val original: Int,
+    /** Posta pelo app para a música não parar. */
+    val sugerida: Boolean = false,
+)
 
 @Immutable
 data class Estado(

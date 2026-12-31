@@ -8,11 +8,17 @@ import android.os.Looper
 import android.os.SystemClock
 import android.provider.MediaStore
 import furinar.Preferencias
+import furinar.nucleo.Citada
+import furinar.nucleo.Copia
 import furinar.nucleo.FaixaRemota
 import furinar.nucleo.Ficha
+import furinar.nucleo.PlaylistCopiada
 import furinar.nucleo.PlaylistRemota
+import furinar.nucleo.acharCitadas
 import furinar.nucleo.acharDoM3u
 import furinar.nucleo.casar
+import furinar.nucleo.escreverCopia
+import furinar.nucleo.lerCopia
 import furinar.nucleo.lerM3u
 import furinar.nucleo.naOrdem
 import furinar.nucleo.normalizarBusca
@@ -65,6 +71,8 @@ class Biblioteca(
 
     val porChave: StateFlow<Map<String, Faixa>> = combine(faixas, _videos) { f, v -> indexar(f.orEmpty(), v.orEmpty()) }.preparar(emptyMap())
     val albuns: StateFlow<List<Album>> = derivar(emptyList(), SharingStarted.Lazily, ::agruparAlbuns)
+    val generos: StateFlow<List<Genero>> = derivar(emptyList(), SharingStarted.Lazily, ::agruparGeneros)
+    val decadas: StateFlow<Map<Int, List<Faixa>>> = derivar(emptyMap(), SharingStarted.Lazily, ::agruparDecadas)
     val artistas: StateFlow<List<Artista>> = derivar(emptyList(), SharingStarted.Lazily, ::agruparArtistas)
 
     private val _favoritas = MutableStateFlow<Map<String, Long>>(emptyMap())
@@ -218,13 +226,17 @@ class Biblioteca(
             if (celular[i].album != null) albumDeLa.putIfAbsent(celular[i].albumChave, remotas[r].albumChave)
         }
         val minhas = celular.mapIndexed { i, f ->
-            f.copy(albumChave = albumDeLa[f.albumChave] ?: f.albumChave, remota = remotas.getOrNull(pares[i])?.dados())
+            val dela = remotas.getOrNull(pares[i])
+            f.copy(
+                albumChave = albumDeLa[f.albumChave] ?: f.albumChave, remota = dela?.dados(),
+                ano = if (f.ano > 0) f.ano else dela?.ano ?: 0, generos = f.generos.ifEmpty { dela?.generos.orEmpty() },
+            )
         }
         val dele = remotas.filterIndexed { i, _ -> i !in casadas }.map { r ->
             Faixa(
                 chave = chaveDoServidor(r.id), uri = uriDoServidor(r.id, r.capa), titulo = r.titulo, artista = r.artista,
                 album = r.album, albumChave = r.albumChave, numero = r.numero, ano = r.ano, duracaoMs = r.duracaoS * 1000L,
-                adicionada = r.adicionada, modificada = 0, remota = r.dados(),
+                adicionada = r.adicionada, modificada = 0, remota = r.dados(), generos = r.generos,
             )
         }
         return (minhas + dele).map { normalizarBusca(it.titulo) to it }
@@ -314,6 +326,61 @@ class Biblioteca(
             bloco()
             banco.playlists()
         }
+    }
+
+    // ---- cópia de segurança ----
+
+    private fun Faixa.citada() = Citada(chave, Ficha(titulo, artista, album, duracaoMs))
+
+    /** O texto da cópia. As favoritas do servidor ficam de fora: já estão guardadas lá. */
+    suspend fun copiar(): String {
+        val todas = prontas()
+        lido.await()
+        return withContext(Dispatchers.IO) {
+            val favoritas = banco.favoritas()
+            val escutas = banco.escutas()
+            val playlists = banco.playlists()
+            val lugar = LinkedHashMap<String, Int>()
+            (favoritas.keys + escutas.keys + playlists.flatMap { it.chaves }).forEach { lugar.putIfAbsent(it, lugar.size) }
+            escreverCopia(
+                Copia(
+                    // A chave é a que estava guardada, mesmo que a música hoje responda por outra
+                    musicas = lugar.keys.map { k -> todas[k]?.citada()?.copy(chave = k) ?: Citada(k, Ficha("", null, null, 0)) },
+                    favoritas = favoritas.mapKeys { lugar.getValue(it.key) },
+                    escutas = escutas.entries.associate { (k, e) -> lugar.getValue(k) to (e.vezes to e.ultima) },
+                    playlists = playlists.map { PlaylistCopiada(it.nome, it.chaves.map(lugar::getValue)) },
+                    ajustes = preferencias.copiar(),
+                ),
+            )
+        }
+    }
+
+    /** Junta uma cópia ao que já existe. Devolve quantas músicas dela estão aqui e quantas ela tem, ou `null` se não é uma cópia. */
+    suspend fun repor(texto: String): Pair<Int, Int>? {
+        val copia = withContext(Dispatchers.Default) { lerCopia(texto) } ?: return null
+        val todas = prontas()
+        lido.await()
+        val achadas = withContext(Dispatchers.Default) {
+            // Uma música com duas chaves responde primeiro pela do celular
+            acharCitadas(copia.musicas, todas.entries.sortedBy { (k, f) -> k != f.chave }.map { (k, f) -> f.citada().copy(chave = k) })
+        }
+        // A que não está aqui guarda a chave antiga: volta sozinha se o arquivo voltar
+        val chaves = copia.musicas.mapIndexed { i, m -> achadas[i] ?: m.chave }
+        withContext(Dispatchers.IO) {
+            val escutas = HashMap<String, Escuta>()
+            copia.escutas.forEach { (i, e) -> escutas.merge(chaves[i], Escuta(e.first, e.second)) { a, b -> Escuta(a.vezes + b.vezes, maxOf(a.ultima, b.ultima)) } }
+            banco.juntarCopia(
+                // Favorita que só está no servidor é assunto dele
+                copia.favoritas.mapKeys { (i, _) -> todas[chaves[i]]?.chave ?: chaves[i] }.filterKeys { !it.startsWith(chaveDoServidor("")) },
+                escutas,
+                copia.playlists.map { p -> p.nome to p.musicas.map(chaves::get).distinct() },
+            )
+            _favoritas.value = banco.favoritas()
+            _escutas.value = banco.escutas()
+            minhasPlaylists.value = banco.playlists()
+        }
+        preferencias.repor(copia.ajustes)
+        return achadas.count { it != null } to copia.musicas.size
     }
 
     /** Todas as faixas, esperando a primeira leitura. */
