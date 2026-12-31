@@ -54,6 +54,6 @@ O `nucleo` tem a lógica que não precisa do Android, e o `app` tem o resto: Kot
 
 ## Créditos
 
-Licença BSD de 3 cláusulas. Fonte: [Familjen Grotesk](https://github.com/Familjen/Familjen-Grotesk), SIL Open Font License. As músicas, os artistas e as capas das imagens são inventados.
+[Licença BSD de 3 cláusulas](LICENSE): use, mude e compartilhe à vontade, desde que mantenha o crédito ao projeto original. Fonte: [Familjen Grotesk](https://github.com/Familjen/Familjen-Grotesk), SIL Open Font License. As músicas, os artistas e as capas das imagens são inventados.
 
 Inspirado na **Furina**, de *Genshin Impact*. É um projeto de fã, sem ligação com a HoYoverse.

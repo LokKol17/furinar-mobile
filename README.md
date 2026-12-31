@@ -54,6 +54,6 @@ You need JDK 21 and the Android SDK.
 
 ## Credits
 
-BSD 3-Clause license. Typeface: [Familjen Grotesk](https://github.com/Familjen/Familjen-Grotesk), SIL Open Font License. The songs, artists and covers in the images are made up.
+[BSD 3-Clause license](LICENSE): use, change and share it freely, as long as you keep the credit to the original project. Typeface: [Familjen Grotesk](https://github.com/Familjen/Familjen-Grotesk), SIL Open Font License. The songs, artists and covers in the images are made up.
 
 Inspired by **Furina**, from *Genshin Impact*. This is a fan project, not affiliated with HoYoverse.

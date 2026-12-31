@@ -153,7 +153,7 @@ Dois módulos: `nucleo` (Kotlin puro, sem Android: letras, Maré, cores, ganho, 
 | Idiomas | português e inglês |
 | Identificador do app | `io.github.lokkol17.furinar` (**permanente** depois de publicado) |
 | Licença | BSD-3-Clause, como o desktop |
-| Repositório | separado, `furinar-android`, para os lançamentos não mexerem no "latest" do desktop |
+| Repositório | separado, `furinar-mobile`, para os lançamentos não mexerem no "latest" do desktop |
 
 Áudio do celular: o que o Android marca como música e tem 30 s ou mais, sem toques, notificações nem áudios de WhatsApp. Pastas podem ser excluídas.
 

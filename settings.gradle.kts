@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "furinar-android"
+rootProject.name = "furinar-mobile"
 include(":nucleo", ":app")
