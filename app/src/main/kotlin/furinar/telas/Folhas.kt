@@ -7,21 +7,15 @@ import android.media.MediaRouter2
 import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
@@ -50,7 +44,6 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -87,8 +80,10 @@ fun Folhas(nav: Navegador) {
             title = { Text(stringResource(R.string.sair_do_servidor)) },
             text = { Text(stringResource(R.string.sair_do_servidor_texto)) },
         )
-        Folha.Fila -> Subindo(fechar) { Fila() }
+        Folha.Fila -> Subindo(fechar) { FolhaFila() }
+        is Folha.OrdenarPlaylist -> Subindo(fechar) { FolhaDaOrdem(f.playlist) }
         Folha.Dormir -> Subindo(fechar, inteira = true) { Dormir(fechar) }
+        Folha.Som -> Subindo(fechar, inteira = true) { FolhaSom() }
         is Folha.NovaPlaylist -> DialogoDeNome(R.string.nova_playlist, "", R.string.criar, fechar, app.servidor.conta.value != null) { nome, noServidor ->
             escopo.launch {
                 try {
@@ -147,6 +142,7 @@ private fun MenuDaFaixa(nav: Navegador, f: Folha.DaFaixa, escopo: CoroutineScope
             nav.folha = null
             app.biblioteca.favoritar(faixa, !favorita)
         }
+        if (nav.player) LinhaDeMenu(Icones.equalizador, stringResource(R.string.eq_e_velocidade)) { nav.folha = Folha.Som }
         LinhasDeDownload(nav, listOf(faixa), recado)
         if (faixa.album != null) LinhaDeMenu(Icones.disco, stringResource(R.string.ir_album), detalhe = faixa.album) { nav.abrir(Destino.DoAlbum(faixa.albumChave)) }
         if (faixa.artista != null && !faixa.video) LinhaDeMenu(Icones.pessoa, stringResource(R.string.ir_artista), detalhe = faixa.artista) { nav.abrir(Destino.DoArtista(faixa.artista)) }
@@ -168,6 +164,7 @@ private fun MenuDoGrupo(nav: Navegador, f: Folha.DoGrupo, recado: (Int) -> Unit)
         LinhasDeDownload(nav, f.faixas, recado)
     }
     if (f.playlist?.soLeitura == false) {
+        if (f.faixas.size > 1) LinhaDeMenu(Icones.arrastar, stringResource(R.string.mudar_a_ordem)) { nav.folha = Folha.OrdenarPlaylist(f.playlist) }
         LinhaDeMenu(Icones.lapis, stringResource(R.string.renomear)) { nav.folha = Folha.RenomearPlaylist(f.playlist) }
         LinhaDeMenu(Icones.lixo, stringResource(R.string.apagar)) { nav.folha = Folha.ApagarPlaylist(f.playlist) }
     }
@@ -214,35 +211,6 @@ private fun EscolherPlaylist(nav: Navegador, faixas: List<Faixa>, escopo: Corout
                         },
                     )
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Fila() {
-    val tocador = lembrarApp().tocador
-    val estado by tocador.estado.collectAsStateWithLifecycle()
-    val lista = rememberLazyListState(initialFirstVisibleItemIndex = estado.posicao)
-    val suave = MaterialTheme.colorScheme.onSurfaceVariant
-    Text(stringResource(R.string.fila), Modifier.padding(start = 24.dp, bottom = 8.dp), style = TituloSecao)
-    LazyColumn(state = lista, contentPadding = PaddingValues(bottom = 12.dp)) {
-        itemsIndexed(estado.fila, key = { _, n -> n.chave }) { i, n ->
-            val atual = i == estado.posicao
-            Row(
-                Modifier.fillMaxWidth().clickable { tocador.irParaFila(n.chave) }.heightIn(min = 60.dp).padding(start = 24.dp, end = 8.dp, top = 5.dp, bottom = 5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Miniatura(n.faixa, Modifier.size(44.dp))
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        n.faixa.titulo, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = if (atual) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (atual) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = if (i < estado.posicao) .6f else 1f),
-                    )
-                    Text(n.faixa.artista ?: stringResource(R.string.artista_desconhecido), color = suave, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                if (!atual) Botao(Icones.fechar, stringResource(R.string.tirar_da_fila, n.faixa.titulo), cor = suave, tamanho = 19.dp) { tocador.tirarDaFila(n.chave) }
             }
         }
     }

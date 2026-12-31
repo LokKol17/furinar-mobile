@@ -37,6 +37,7 @@ data class Estado(
     val fila: List<NaFila> = emptyList(),
     val posicao: Int = 0,
     val sono: Sono? = null,
+    val velocidade: Float = 1f,
     val etiquetas: Etiquetas? = null,
     /** Largura ÷ altura do vídeo, ou 0 se não há um. */
     val proporcao: Float = 0f,

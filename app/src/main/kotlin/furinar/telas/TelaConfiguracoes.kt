@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -42,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import furinar.BuildConfig
+import furinar.Preferencias
 import furinar.R
 
 @Composable
@@ -61,18 +63,10 @@ fun TelaConfiguracoes(nav: Navegador) {
     val escolherVideos = lembrarEscolhaDeVideos()
     val pastas = remember(faixas, excluidas) { (faixas.orEmpty().filter { it.noCelular }.map { it.pasta } + excluidas).distinct().sorted() }
 
-    fun soltarPasta() {
-        val velha = p.pastaDeLetras.valor
-        p.pastaDeLetras.valor = ""
-        if (velha.isNotEmpty() && velha !in p.pastasDeVideo.valor) soltarAcesso(contexto, velha)
-    }
-    val escolher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) {
-            soltarPasta()
-            guardarAcesso(contexto, uri)
-            p.pastaDeLetras.valor = uri.toString()
-        }
-    }
+    val eqLigado by p.eqLigado.fluxo.collectAsStateWithLifecycle()
+    val eqGanhos by p.eqGanhos.fluxo.collectAsStateWithLifecycle()
+    val telaAcesa by p.telaAcesa.fluxo.collectAsStateWithLifecycle()
+    val escolherLrc = lembrarEscolhaDeLrc()
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         TopoComVolta(nav, stringResource(R.string.configuracoes))
@@ -88,18 +82,24 @@ fun TelaConfiguracoes(nav: Navegador) {
                 ) { nav.abrir(Destino.Contas) }
                 if (!nav.permitido) LinhaDeMenu(Icones.pasta, stringResource(R.string.musicas_do_celular), detalhe = stringResource(R.string.musicas_do_celular_texto)) { nav.abrir(Destino.Permissao) }
                 Secao(R.string.som)
+                LinhaDeMenu(null, stringResource(R.string.eq_e_velocidade), detalhe = nomeDoEq(eqLigado, eqGanhos)) { nav.folha = Folha.Som }
                 Escolha(
                     R.string.transicao, listOf(0, 3, 6, 10).map { it to if (it == 0) stringResource(R.string.transicao_sem) else stringResource(R.string.segundos, it) },
                     transicao, detalhe = R.string.transicao_texto,
                 ) { p.transicao.valor = it }
                 Chave(R.string.nivelar, R.string.nivelar_texto, nivelar) { p.nivelarVolume.valor = it }
+                LinhaDeMenu(null, stringResource(R.string.som_para), detalhe = stringResource(R.string.som_para_texto)) {
+                    val app = Uri.fromParts("package", contexto.packageName, null)
+                    runCatching { contexto.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app)) }
+                }
                 Secao(R.string.letras)
                 Chave(R.string.letras_internet, R.string.letras_internet_texto, daInternet) { p.letrasDaInternet.valor = it }
+                Chave(R.string.tela_acesa, R.string.tela_acesa_texto, telaAcesa) { p.telaAcesa.valor = it }
                 LinhaDeMenu(
                     null, stringResource(R.string.usar_lrc),
                     detalhe = if (pastaLrc.isEmpty()) stringResource(R.string.usar_lrc_texto) else nomeDaPasta(pastaLrc),
-                ) { runCatching { escolher.launch(PASTA_MUSICA) } }
-                if (pastaLrc.isNotEmpty()) LinhaDeMenu(null, stringResource(R.string.parar_lrc), cor = MaterialTheme.colorScheme.primary) { soltarPasta() }
+                ) { escolherLrc() }
+                if (pastaLrc.isNotEmpty()) LinhaDeMenu(null, stringResource(R.string.parar_lrc), cor = MaterialTheme.colorScheme.primary) { soltarPastaDeLrc(contexto, p) }
                 Secao(R.string.videos)
                 pastasDeVideo.sorted().forEach { pasta ->
                     val nome = nomeDaPasta(pasta)
@@ -134,6 +134,27 @@ fun TelaConfiguracoes(nav: Navegador) {
 val PASTA_MUSICA: Uri = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Music")
 
 private fun nomeDaPasta(arvore: String) = Uri.parse(arvore).lastPathSegment?.substringAfter(':')?.ifEmpty { "/" } ?: "/"
+
+/** Abre o seletor de pastas do Android e passa a procurar os `.lrc` na escolhida. */
+@Composable
+fun lembrarEscolhaDeLrc(): () -> Unit {
+    val p = lembrarApp().preferencias
+    val contexto = LocalContext.current
+    val escolher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            soltarPastaDeLrc(contexto, p)
+            guardarAcesso(contexto, uri)
+            p.pastaDeLetras.valor = uri.toString()
+        }
+    }
+    return { runCatching { escolher.launch(PASTA_MUSICA) } }
+}
+
+private fun soltarPastaDeLrc(contexto: Context, p: Preferencias) {
+    val velha = p.pastaDeLetras.valor
+    p.pastaDeLetras.valor = ""
+    if (velha.isNotEmpty() && velha !in p.pastasDeVideo.valor) soltarAcesso(contexto, velha)
+}
 
 /** O acesso a uma pasta escolhida continua valendo depois de reiniciar o celular. */
 fun guardarAcesso(contexto: Context, pasta: Uri) =

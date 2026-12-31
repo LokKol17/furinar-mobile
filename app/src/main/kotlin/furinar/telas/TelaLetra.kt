@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableDoubleState
 import androidx.compose.runtime.derivedStateOf
@@ -45,6 +46,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
@@ -85,8 +87,9 @@ fun lembrarLetra(estado: Estado, tentativa: Int = 0): Resposta? {
     val faixa = estado.faixa ?: return null
     val daInternet by app.preferencias.letrasDaInternet.fluxo.collectAsStateWithLifecycle()
     var resposta by remember(faixa.chave) { mutableStateOf<Resposta?>(null) }
+    val pasta by app.preferencias.pastaDeLetras.fluxo.collectAsStateWithLifecycle()
     val etiquetas = estado.etiquetas
-    LaunchedEffect(faixa.chave, etiquetas == null, etiquetas?.letra, daInternet, tentativa) {
+    LaunchedEffect(faixa.chave, etiquetas == null, etiquetas?.letra, daInternet, pasta, tentativa) {
         // As etiquetas chegam logo depois da faixa; sem esperar, iria à internet à toa
         if (etiquetas == null) delay(1_500)
         resposta = app.letras.buscar(faixa, etiquetas?.letra)
@@ -105,7 +108,7 @@ fun lembrarTempo(linhas: List<Linha>, tocando: Boolean): MutableDoubleState {
         while (true) {
             if (tocando) {
                 val agora = withFrameNanos { it }
-                tempo.doubleValue = relogio.quadro(tocador.posicaoMs() / 1000.0, (agora - antes) / 1e9)
+                tempo.doubleValue = relogio.quadro(tocador.posicaoMs() / 1000.0, (agora - antes) / 1e9 * tocador.velocidade)
                 antes = agora
             } else {
                 delay(250)
@@ -119,8 +122,11 @@ fun lembrarTempo(linhas: List<Linha>, tocando: Boolean): MutableDoubleState {
 /** Com [emVideo], a letra divide o palco com o vídeo: menor, e tocar nela não a troca pela capa. */
 @Composable
 fun LetraNoPalco(nav: Navegador, estado: Estado, emVideo: Boolean = false) {
-    if (estado.faixa == null) return
-    val daInternet by lembrarApp().preferencias.letrasDaInternet.fluxo.collectAsStateWithLifecycle()
+    val faixa = estado.faixa ?: return
+    val preferencias = lembrarApp().preferencias
+    val daInternet by preferencias.letrasDaInternet.fluxo.collectAsStateWithLifecycle()
+    val pastaDeLetras by preferencias.pastaDeLetras.fluxo.collectAsStateWithLifecycle()
+    val escolherLrc = lembrarEscolhaDeLrc()
     var tentativa by remember { mutableIntStateOf(0) }
     val resposta = lembrarLetra(estado, tentativa)
     val voltar = if (emVideo) Modifier else Modifier.clickable(
@@ -151,7 +157,12 @@ fun LetraNoPalco(nav: Navegador, estado: Estado, emVideo: Boolean = false) {
             Vazio(
                 stringResource(R.string.sem_letra),
                 stringResource(if (daInternet) R.string.sem_letra_dica else R.string.sem_letra_desligada),
-            )
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (!daInternet) BotaoCheio(stringResource(R.string.letras_internet), forte = false) { preferencias.letrasDaInternet.valor = true }
+                    if (pastaDeLetras.isEmpty() && faixa.noCelular) BotaoCheio(stringResource(R.string.usar_lrc), forte = false, aoTocar = escolherLrc)
+                }
+            }
         }
         Resposta.SemRede -> Box(Modifier.fillMaxSize().then(voltar), Alignment.Center) {
             Vazio(stringResource(R.string.letra_sem_rede), stringResource(R.string.letra_sem_rede_dica)) {
@@ -166,6 +177,13 @@ private fun Sincronizada(linhas: List<Linha>, tocando: Boolean, emVideo: Boolean
     val tocador = lembrarApp().tocador
     val estilo = if (emVideo) EstiloLetra.copy(fontSize = 23.sp, lineHeight = 28.sp) else EstiloLetra
     val tempo = lembrarTempo(linhas, tocando)
+    val manterAcesa by lembrarApp().preferencias.telaAcesa.fluxo.collectAsStateWithLifecycle()
+    val vista = LocalView.current
+    // Um vídeo já cuida disso sozinho
+    if (!emVideo) DisposableEffect(tocando && manterAcesa) {
+        vista.keepScreenOn = tocando && manterAcesa
+        onDispose { vista.keepScreenOn = false }
+    }
     val atual = remember(linhas) { derivedStateOf { indiceDaLinha(linhas, tempo.doubleValue) } }
     val rolagem = rememberScrollState()
     val velocidade = remember { floatArrayOf(0f) }
@@ -205,8 +223,10 @@ private fun Sincronizada(linhas: List<Linha>, tocando: Boolean, emVideo: Boolean
         ) {
             linhas.forEachIndexed { i, linha ->
                 val quando by remember(linhas, i) { derivedStateOf { i.compareTo(atual.value) } }
+                // Cheia, a linha não muda mais: nada é redesenhado até a próxima
+                val cantado = remember(linhas, i) { derivedStateOf { progressoDaLinha(linhas, i, tempo.doubleValue) } }
                 LinhaCantada(
-                    linha.texto, quando, { progressoDaLinha(linhas, i, tempo.doubleValue) },
+                    linha.texto, quando, { cantado.value },
                     Modifier.fillMaxWidth().onPlaced { topos[i] = it.positionInParent().y.roundToInt() }
                         .clickable(remember { MutableInteractionSource() }, null) {
                             soltoAte = 0

@@ -50,6 +50,12 @@ class Preferencias(contexto: Context) {
     /** Segundos de transição entre as músicas; 0 = sem. */
     val transicao = numero("transicao", 0)
 
+    val eqLigado = logica("eq_ligado", false)
+    /** Os dB de cada faixa, como [furinar.nucleo.escreverEq] os escreve. */
+    val eqGanhos = texto("eq_ganhos", "")
+    /** A tela não apaga com a letra sincronizada aberta e tocando. */
+    val telaAcesa = logica("tela_acesa", false)
+
     val aleatorio = logica("aleatorio", false)
     val repetir = texto("repetir", "")
     val pediuPermissao = logica("pediu_permissao", false)

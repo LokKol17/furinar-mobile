@@ -210,6 +210,13 @@ class Cliente(
         chamar("updatePlaylist", "playlistId" to id, *faixas.map { "songIdToAdd" to it }.toTypedArray())
     }
 
+    /** Sem "mover" na API: manda a lista inteira, montada sobre a que está lá agora para não apagar o que outro aparelho pôs. */
+    fun ordenarPlaylist(id: String, ordem: List<String>) {
+        val atual = playlist(id).faixas
+        val nova = naOrdem(atual, ordem)
+        if (nova != atual) chamar("createPlaylist", "playlistId" to id, *nova.map { "songId" to it }.toTypedArray())
+    }
+
     /** A API tira por posição; quem mexeu na playlist enquanto isso não perde a faixa errada. */
     fun tirarDaPlaylist(id: String, faixa: String) {
         val posicao = playlist(id).faixas.indexOf(faixa)
@@ -423,3 +430,15 @@ private fun instante(data: String?): Long = data?.let {
         .recoverCatching { _ -> LocalDateTime.parse(data).toInstant(ZoneOffset.UTC).toEpochMilli() }
         .getOrNull()
 } ?: 0
+
+/** [atuais] na ordem de [ordem]. O que só está em [atuais] fica onde está; o que só está em [ordem] não entra. */
+fun naOrdem(atuais: List<String>, ordem: List<String>): List<String> {
+    val ha = atuais.groupingBy { it }.eachCount().toMutableMap()
+    val conhecidas = ordem.filter { k -> (ha[k] ?: 0).also { if (it > 0) ha[k] = it - 1 } > 0 }
+    val lugares = conhecidas.groupingBy { it }.eachCount().toMutableMap()
+    val proxima = conhecidas.iterator()
+    return atuais.map { k ->
+        val n = lugares[k] ?: 0
+        if (n > 0) { lugares[k] = n - 1; proxima.next() } else k
+    }
+}

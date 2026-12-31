@@ -27,6 +27,7 @@ Furinar is a free music player. It plays the songs on your phone and the ones on
 - **One library.** A song that is both on the phone and on the server shows up once, and plays from the phone.
 - **Works offline.** Download songs, albums and playlists. Songs you've played stay too, up to a limit you choose.
 - **Music videos.** MP4, MKV, WebM and AVI from the folders you pick, in full screen, with lyrics over them.
+- **Your sound.** Ten-band equalizer with presets, and playback speed from 0.5× to 2×.
 - **Everything around it.** Gapless playback, crossfade, ReplayGain, sleep timer, home screen widget, Android Auto, headset buttons, `.m3u8` import, Last.fm and ListenBrainz.
 
 ## Privacy

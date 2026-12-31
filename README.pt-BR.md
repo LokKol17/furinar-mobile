@@ -27,6 +27,7 @@ O Furinar é um player de música gratuito. Ele toca as músicas do celular e as
 - **Uma biblioteca só.** A música que está no celular e no servidor aparece uma vez, e toca do celular.
 - **Funciona sem internet.** Baixe músicas, álbuns e playlists. O que você já ouviu também fica, até o limite que você escolher.
 - **Videoclipes.** MP4, MKV, WebM e AVI das pastas que você escolher, em tela cheia e com a letra por cima.
+- **O som do seu jeito.** Equalizador de dez faixas com ajustes prontos e velocidade de 0,5× a 2×.
 - **E o resto.** Reprodução sem pausas, transição entre músicas, ReplayGain, temporizador, widget, Android Auto, botões do fone, importação de `.m3u8`, Last.fm e ListenBrainz.
 
 ## Privacidade

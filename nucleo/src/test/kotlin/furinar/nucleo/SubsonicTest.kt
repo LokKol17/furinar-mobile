@@ -168,6 +168,25 @@ class SubsonicTest {
     }
 
     @Test
+    fun `ordenar a playlist guarda o que outro aparelho mudou nela`() {
+        val c = servidor { p -> if ("getPlaylist" in p.url) ok(""""playlist":{"id":"1","entry":[{"id":"x"},{"id":"nova"},{"id":"y"},{"id":"z"}]}""") else ok() }
+        c.ordenarPlaylist("1", listOf("z", "tirada", "x", "y"))
+        assertTrue("createPlaylist" in pedidos.last().url)
+        assertEquals("1", pedidos.last().campo("playlistId"))
+        assertEquals(listOf("z", "nova", "x", "y"), pedidos.last().todos("songId"))
+        c.ordenarPlaylist("1", listOf("x", "y", "z"))
+        assertTrue("getPlaylist" in pedidos.last().url)
+    }
+
+    @Test
+    fun `na ordem aguenta repetidas e listas vazias`() {
+        assertEquals(listOf("b", "a", "a"), naOrdem(listOf("a", "a", "b"), listOf("b", "a", "a")))
+        assertEquals(listOf("b", "a", "a"), naOrdem(listOf("a", "a", "b"), listOf("b", "a")).sortedDescending())
+        assertEquals(listOf("a", "b"), naOrdem(listOf("a", "b"), emptyList()))
+        assertEquals(emptyList(), naOrdem(emptyList(), listOf("a")))
+    }
+
+    @Test
     fun `arquivo continua de onde parou, e servidor que nao sabe manda do comeco`() {
         val dados = ByteArray(1000) { it.toByte() }
         val sabe = servidor { p ->

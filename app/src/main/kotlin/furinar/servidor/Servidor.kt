@@ -8,6 +8,8 @@ import furinar.nucleo.Credencial
 import furinar.nucleo.ErroServidor
 import furinar.nucleo.FaixaRemota
 import furinar.nucleo.PlaylistRemota
+import furinar.nucleo.naOrdem
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,7 +23,6 @@ import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.util.concurrent.TimeUnit
 
 private const val PAGINA = 500
 private val VALIDADE = TimeUnit.HOURS.toMillis(1)
@@ -210,6 +211,9 @@ class Servidor(
     fun tirarDaPlaylist(id: String, faixa: String) =
         mudarPlaylist(id, Envio.Tipo.PLAYLIST_TIRAR, listOf(faixa)) { it.copy(faixas = it.faixas - faixa) }
 
+    fun ordenarPlaylist(id: String, ordem: List<String>) =
+        mudarPlaylist(id, Envio.Tipo.PLAYLIST_ORDEM, ordem) { it.copy(faixas = naOrdem(it.faixas, ordem)) }
+
     fun renomearPlaylist(id: String, nome: String) =
         mudarPlaylist(id, Envio.Tipo.PLAYLIST_NOME, listOf(nome)) { it.copy(nome = nome) }
 
@@ -273,6 +277,7 @@ class Servidor(
             Envio.Tipo.PLAYLIST_TIRAR -> c.tirarDaPlaylist(d[0], d[1])
             Envio.Tipo.PLAYLIST_NOME -> c.renomearPlaylist(d[0], d[1])
             Envio.Tipo.PLAYLIST_APAGAR -> c.apagarPlaylist(d[0])
+            Envio.Tipo.PLAYLIST_ORDEM -> c.ordenarPlaylist(d[0], d.drop(1))
         }
     }
 }

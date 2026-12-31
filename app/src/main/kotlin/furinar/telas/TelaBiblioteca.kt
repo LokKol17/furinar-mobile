@@ -22,8 +22,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -65,6 +67,8 @@ import furinar.biblioteca.OrdemArtistas
 import furinar.biblioteca.OrdemMusicas
 import furinar.biblioteca.Origem
 import furinar.biblioteca.Playlist
+import furinar.biblioteca.ordemDe
+import furinar.nucleo.inicial
 import furinar.servidor.Sincronia
 import kotlinx.coroutines.launch
 
@@ -116,7 +120,7 @@ fun TelaBiblioteca(nav: Navegador) {
                     0 -> musicas?.let {
                         if (todas?.isEmpty() == true) Rolavel { SemMusicas(nav) }
                         else if (it.isEmpty()) Rolavel { Vazio(stringResource(R.string.nada_desta_origem), stringResource(R.string.nada_desta_origem_dica)) }
-                        else ListaDeFaixas(nav, it)
+                        else ListaDeFaixas(nav, it, rotulo = rotuloDasMusicas())
                     }
                     1 -> GradeDeAlbuns(nav)
                     2 -> ListaDeArtistas(nav)
@@ -205,18 +209,34 @@ private fun MenuDeEscolha(icone: ImageVector, nome: String, preferencia: Prefere
 
 /** Tocar numa faixa toca a lista a partir dela. */
 @Composable
-fun ListaDeFaixas(nav: Navegador, faixas: List<Faixa>, modifier: Modifier = Modifier) {
+fun ListaDeFaixas(nav: Navegador, faixas: List<Faixa>, modifier: Modifier = Modifier, rotulo: ((Faixa) -> String?)? = null) {
     val app = lembrarApp()
     val estado by app.tocador.estado.collectAsStateWithLifecycle()
     val favoritas by app.biblioteca.favoritas.collectAsStateWithLifecycle()
     val guardadas by app.armazem.guardadas.collectAsStateWithLifecycle()
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
-        itemsIndexed(faixas, key = { _, f -> f.chave }, contentType = { _, _ -> 0 }) { i, f ->
-            LinhaDeFaixa(
-                f, atual = f.chave == estado.faixa?.chave, favorita = f.chave in favoritas, guardadas = guardadas,
-                aoTocar = { app.tocador.tocar(faixas, i) }, aoMenu = { nav.folha = Folha.DaFaixa(f) },
-            )
+    val lista = rememberLazyListState()
+    Box(modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), lista, contentPadding = PaddingValues(bottom = 16.dp)) {
+            itemsIndexed(faixas, key = { _, f -> f.chave }, contentType = { _, _ -> 0 }) { i, f ->
+                LinhaDeFaixa(
+                    f, atual = f.chave == estado.faixa?.chave, favorita = f.chave in favoritas, guardadas = guardadas,
+                    aoTocar = { app.tocador.tocar(faixas, i) }, aoMenu = { nav.folha = Folha.DaFaixa(f) },
+                )
+            }
         }
+        RolagemRapida(lista) { i -> faixas.getOrNull(i)?.let { rotulo?.invoke(it) } }
+    }
+}
+
+/** A letra que a rolagem rápida mostra, conforme a ordem; `null` quando ela não é alfabética. */
+@Composable
+private fun rotuloDasMusicas(): (Faixa) -> String? {
+    val ordem by lembrarApp().preferencias.ordemMusicas.fluxo.collectAsStateWithLifecycle()
+    return when (ordemDe<OrdemMusicas>(ordem)) {
+        OrdemMusicas.TITULO -> { f -> inicial(f.titulo) }
+        OrdemMusicas.ARTISTA -> { f -> inicial(f.artista) }
+        OrdemMusicas.ALBUM -> { f -> inicial(f.album) }
+        OrdemMusicas.RECENTES -> { _ -> null }
     }
 }
 
@@ -225,11 +245,23 @@ private fun GradeDeAlbuns(nav: Navegador) {
     val albuns by lembrarApp().ordenadas.albuns.collectAsStateWithLifecycle()
     val lista = albuns ?: return
     if (lista.isEmpty()) return Rolavel { Vazio(stringResource(R.string.sem_albuns), stringResource(R.string.sem_albuns_dica)) }
-    LazyVerticalGrid(
-        GridCells.Adaptive(150.dp), Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(20.dp, 8.dp, 20.dp, 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) { items(lista, key = { it.chave }) { CartaoDeAlbum(it) { nav.abrir(Destino.DoAlbum(it.chave)) } } }
+    val grade = rememberLazyGridState()
+    val ordem by lembrarApp().preferencias.ordemAlbuns.fluxo.collectAsStateWithLifecycle()
+    Box(Modifier.fillMaxSize()) {
+        LazyVerticalGrid(
+            GridCells.Adaptive(150.dp), Modifier.fillMaxSize(), grade,
+            contentPadding = PaddingValues(20.dp, 8.dp, 20.dp, 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) { items(lista, key = { it.chave }) { CartaoDeAlbum(it) { nav.abrir(Destino.DoAlbum(it.chave)) } } }
+        RolagemRapida(grade) { i ->
+            val album = lista.getOrNull(i)
+            when (ordemDe<OrdemAlbuns>(ordem)) {
+                OrdemAlbuns.NOME -> inicial(album?.nome)
+                OrdemAlbuns.ARTISTA -> inicial(album?.artista)
+                else -> null
+            }
+        }
+    }
 }
 
 @Composable
@@ -237,8 +269,13 @@ private fun ListaDeArtistas(nav: Navegador) {
     val artistas by lembrarApp().ordenadas.artistas.collectAsStateWithLifecycle()
     val lista = artistas ?: return
     if (lista.isEmpty()) return Rolavel { Vazio(stringResource(R.string.sem_artistas), stringResource(R.string.sem_albuns_dica)) }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
-        items(lista, key = { it.nome }) { LinhaDeArtista(it) { nav.abrir(Destino.DoArtista(it.nome)) } }
+    val rolagem = rememberLazyListState()
+    val ordem by lembrarApp().preferencias.ordemArtistas.fluxo.collectAsStateWithLifecycle()
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), rolagem, contentPadding = PaddingValues(bottom = 16.dp)) {
+            items(lista, key = { it.nome }) { LinhaDeArtista(it) { nav.abrir(Destino.DoArtista(it.nome)) } }
+        }
+        RolagemRapida(rolagem) { i -> if (ordemDe<OrdemArtistas>(ordem) == OrdemArtistas.NOME) inicial(lista.getOrNull(i)?.nome) else null }
     }
 }
 

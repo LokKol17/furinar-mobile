@@ -173,7 +173,7 @@ A primeira versão pública sai depois da etapa 3 ou da 4, à escolha dele.
 
 ### Fora da primeira versão
 
-Chromecast, equalizador, tema claro, mais de um servidor, Jellyfin, editar tags, identificar pelo som (AcoustID), Discord, Wear OS, visualizador de espectro, fundos personalizados e sincronizar com o Furinar do desktop.
+Chromecast, tema claro, mais de um servidor, Jellyfin, editar tags, identificar pelo som (AcoustID), Discord, Wear OS, visualizador de espectro, fundos personalizados e sincronizar com o Furinar do desktop.
 
 ## 8. Riscos
 
@@ -204,7 +204,8 @@ Todas em decisões de quem constrói; nada do que o usuário pediu ou escolheu m
 - **`HttpURLConnection` e `org.json`** no lugar de OkHttp e de um gerador de código: menos dependências e build mais rápido.
 - **"Tocar" num álbum ou playlist desliga o aleatório;** "Embaralhar" o liga.
 - **Dormir no fim da música** para sem baixar o volume antes; por tempo, baixa nos últimos 30 s.
-- **Sem rolagem rápida nem arrastar para reordenar** a fila e as playlists nesta versão.
+- **Equalizador e velocidade** entraram na 0.6: dez faixas de 31 Hz a 16 kHz, ±12 dB. O som baixa sozinho o necessário para não estourar.
+- **Reordenar uma playlist do servidor** manda a lista inteira, porque a API não tem "mover". Ela é montada na hora sobre a que está lá, para não apagar o que outro aparelho pôs.
 - **Certificados instalados pelo usuário** valem para o servidor de música, e só para ele; os outros serviços exigem HTTPS com certificado do sistema.
 - **Favoritas e playlists que já existiam no celular** não são enviadas ao servidor ao conectar. Uma playlist nova só vai para lá com "Guardar no servidor".
 - **Baixadas que somem do servidor** continuam no celular.

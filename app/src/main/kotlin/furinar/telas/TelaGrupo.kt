@@ -1,6 +1,7 @@
 package furinar.telas
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -79,25 +81,34 @@ fun TelaGrupo(nav: Navegador, destino: Destino) {
             Vazio(stringResource(R.string.nao_esta_mais), stringResource(R.string.nao_esta_mais_dica))
             return@Column
         }
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
-            item(key = "topo") { Cabecalho(grupo) }
-            if (destino == Destino.Baixadas) item(key = "andamento") { Baixando() }
-            if (grupo.albuns.isNotEmpty()) item(key = "albuns") {
-                LazyRow(
-                    Modifier.padding(top = 4.dp, bottom = 12.dp),
-                    contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) { items(grupo.albuns, key = { it.chave }) { CartaoDeAlbum(it, Modifier.width(132.dp)) { nav.abrir(Destino.DoAlbum(it.chave)) } } }
+        val lista = rememberLazyListState()
+        // Uma playlist do servidor pode ter a mesma música duas vezes, e a lista não aceita chave repetida
+        val unicas = remember(grupo.faixas) {
+            val vezes = HashMap<String, Int>()
+            grupo.faixas.map { f -> "${vezes.merge(f.chave, 1, Int::plus)} ${f.chave}" }
+        }
+        Box(Modifier.fillMaxSize()) {
+            LazyColumn(Modifier.fillMaxSize(), lista, contentPadding = PaddingValues(bottom = 16.dp)) {
+                item(key = "topo") { Cabecalho(grupo) }
+                if (destino == Destino.Baixadas) item(key = "andamento") { Baixando() }
+                if (grupo.albuns.isNotEmpty()) item(key = "albuns") {
+                    LazyRow(
+                        Modifier.padding(top = 4.dp, bottom = 12.dp),
+                        contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) { items(grupo.albuns, key = { it.chave }) { CartaoDeAlbum(it, Modifier.width(132.dp)) { nav.abrir(Destino.DoAlbum(it.chave)) } } }
+                }
+                if (grupo.faixas.isEmpty() && grupo.vazio != null) item(key = "vazio") {
+                    Vazio(stringResource(grupo.vazio.first), stringResource(grupo.vazio.second))
+                }
+                itemsIndexed(grupo.faixas, key = { i, _ -> unicas[i] }, contentType = { _, _ -> 1 }) { i, f ->
+                    LinhaDeFaixa(
+                        f, atual = f.chave == estado.faixa?.chave, favorita = f.chave in favoritas, guardadas = guardadas,
+                        aoTocar = { app.tocador.tocar(grupo.faixas, i) }, aoMenu = { nav.folha = Folha.DaFaixa(f, grupo.playlist) },
+                        numero = if (grupo.numerada) (f.numero % 1000).takeIf { it > 0 }?.toString() ?: "" else null,
+                    )
+                }
             }
-            if (grupo.faixas.isEmpty() && grupo.vazio != null) item(key = "vazio") {
-                Vazio(stringResource(grupo.vazio.first), stringResource(grupo.vazio.second))
-            }
-            itemsIndexed(grupo.faixas, key = { _, f -> f.chave }, contentType = { _, _ -> 1 }) { i, f ->
-                LinhaDeFaixa(
-                    f, atual = f.chave == estado.faixa?.chave, favorita = f.chave in favoritas, guardadas = guardadas,
-                    aoTocar = { app.tocador.tocar(grupo.faixas, i) }, aoMenu = { nav.folha = Folha.DaFaixa(f, grupo.playlist) },
-                    numero = if (grupo.numerada) (f.numero % 1000).takeIf { it > 0 }?.toString() ?: "" else null,
-                )
-            }
+            RolagemRapida(lista) { null }
         }
     }
 }

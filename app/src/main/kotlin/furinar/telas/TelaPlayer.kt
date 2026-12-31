@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,12 +30,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -45,15 +44,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -115,15 +111,13 @@ fun TelaPlayer(nav: Navegador, arte: Arte) {
         if (video && (nav.telaCheia || (deitado && celular && !nav.semCheia))) {
             VideoCheio(nav, estado, arte, lembrarMare(estado))
         } else if (deitado) {
-            Row(Modifier.fillMaxSize().livreDosLados()) {
-                Palco(nav, arte, estado, Modifier.weight(1f).fillMaxHeight())
-                Painel(
-                    nav, arte, estado,
-                    // A névoa passa das bordas; só dos lados ela não pode aparecer
-                    Modifier.weight(1f).fillMaxHeight()
-                        .drawWithContent { clipRect(top = -size.height) { this@drawWithContent.drawContent() } }
-                        .statusBarsPadding(),
-                )
+            // Um fundo só, de ponta a ponta; o palco e os controles ficam soltos sobre ele
+            Crossfade(arte, animationSpec = tween(600), label = "nevoa") { a ->
+                Box(Modifier.fillMaxSize().drawBehind { nevoa(a, cores, VEU_DEITADO) })
+            }
+            Row(Modifier.fillMaxSize().livreDosLados().navigationBarsPadding()) {
+                Palco(nav, arte, estado, Modifier.weight(1f).fillMaxHeight(), solto = true)
+                Painel(nav, arte, estado, Modifier.weight(1f).fillMaxHeight().statusBarsPadding(), solto = true)
             }
         } else {
             val folga = 1f + (LocalDensity.current.fontScale - 1f).coerceIn(0f, 1f) * .3f
@@ -136,7 +130,7 @@ fun TelaPlayer(nav: Navegador, arte: Arte) {
 }
 
 @Composable
-private fun Palco(nav: Navegador, arte: Arte, estado: Estado, modifier: Modifier) {
+private fun Palco(nav: Navegador, arte: Arte, estado: Estado, modifier: Modifier, solto: Boolean = false) {
     val app = lembrarApp()
     val cores = LocalCores.current
     val escopo = rememberCoroutineScope()
@@ -161,8 +155,8 @@ private fun Palco(nav: Navegador, arte: Arte, estado: Estado, modifier: Modifier
                 },
             ),
     ) {
-        Crossfade(arte, animationSpec = tween(600), label = "nevoa") { a ->
-            Box(Modifier.fillMaxSize().drawBehind { nevoa(a, cores, verLetra) })
+        if (!solto) Crossfade(arte, animationSpec = tween(600), label = "nevoa") { a ->
+            Box(Modifier.fillMaxSize().drawBehind { nevoa(a, cores, if (verLetra) VEU_DA_LETRA else 0f) })
         }
         if (video) {
             VideoNoPalco(nav, estado, arte, verLetra)
@@ -171,7 +165,7 @@ private fun Palco(nav: Navegador, arte: Arte, estado: Estado, modifier: Modifier
         } else {
             Crossfade(arte, Modifier.fillMaxSize(), tween(450), label = "capa") { a ->
                 Capa(
-                    a,
+                    a, solto,
                     Modifier
                         .fillMaxSize()
                         .graphicsLayer { translationX = lado.value * .6f; alpha = 1f - (abs(lado.value) / size.width).coerceIn(0f, .7f) }
@@ -193,22 +187,32 @@ private fun Palco(nav: Navegador, arte: Arte, estado: Estado, modifier: Modifier
     }
 }
 
-private fun DrawScope.nevoa(a: Arte, cores: Cores, comLetra: Boolean) {
+/** Quanto o fundo escurece por cima da capa desfocada, para o texto se ler. */
+private const val VEU_DA_LETRA = .78f
+private const val VEU_DEITADO = .66f
+
+private fun DrawScope.nevoa(a: Arte, cores: Cores, veu: Float) {
     drawRect(cores.alto)
     a.nevoa?.let {
         drawImage(it, dstSize = IntSize(size.width.toInt() + 1, size.height.toInt() + 1), filterQuality = FilterQuality.Medium)
     }
     drawRect(Brush.verticalGradient(listOf(cores.alto.copy(alpha = .7f), Color.Transparent), endY = size.height * .34f))
-    if (comLetra) drawRect(cores.fundo.copy(alpha = .78f))
+    if (veu > 0) drawRect(cores.fundo.copy(alpha = veu))
 }
 
 @Composable
-private fun Capa(arte: Arte, modifier: Modifier) {
+private fun Capa(arte: Arte, solta: Boolean, modifier: Modifier) {
     val cores = LocalCores.current
     BoxWithConstraints(modifier, contentAlignment = Alignment.BottomCenter) {
         val capa = arte.capa
         if (capa == null) {
             Icon(Icones.nota, null, Modifier.align(Alignment.Center).size(120.dp), tint = cores.fraco)
+            return@BoxWithConstraints
+        }
+        if (solta) {
+            Box(Modifier.fillMaxSize().statusBarsPadding().padding(top = 50.dp, start = 24.dp, end = 24.dp, bottom = 20.dp), Alignment.Center) {
+                Image(capa, null, Modifier.aspectRatio(1f).clip(CantoCartao), contentScale = ContentScale.Crop)
+            }
             return@BoxWithConstraints
         }
         // De ponta a ponta quando cabe quase inteira; senão, inteira no meio
@@ -233,7 +237,7 @@ private fun Capa(arte: Arte, modifier: Modifier) {
 }
 
 @Composable
-private fun Painel(nav: Navegador, arte: Arte, estado: Estado, modifier: Modifier) {
+private fun Painel(nav: Navegador, arte: Arte, estado: Estado, modifier: Modifier, solto: Boolean = false) {
     val app = lembrarApp()
     val tocador = app.tocador
     val cores = LocalCores.current
@@ -241,7 +245,6 @@ private fun Painel(nav: Navegador, arte: Arte, estado: Estado, modifier: Modifie
     val escopo = rememberCoroutineScope()
     val posicao = lembrarPosicao(tocador, faixa, estado.tocando)
     var arrasto by remember { mutableStateOf<Float?>(null) }
-    val favoritas by app.biblioteca.favoritas.collectAsStateWithLifecycle()
 
     // A do servidor só dá para medir depois de chegar inteira
     val guardadas by app.armazem.guardadas.collectAsStateWithLifecycle()
@@ -255,7 +258,7 @@ private fun Painel(nav: Navegador, arte: Arte, estado: Estado, modifier: Modifie
     LaunchedEffect(faixa, seguinte, inteira(seguinte)) { seguinte?.let { app.mares.ler(it) } }
 
     Box(modifier) {
-        Box(
+        if (!solto) Box(
             Modifier.fillMaxSize().padding(top = ALTURA_MARE).drawBehind {
                 drawRect(Brush.verticalGradient(0f to cores.agua, .62f to cores.fundoAgua))
                 arte.reflexo?.let {
@@ -270,6 +273,10 @@ private fun Painel(nav: Navegador, arte: Arte, estado: Estado, modifier: Modifie
         )
         Column(Modifier.fillMaxSize().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
             val duracao = estado.duracaoMs
+            if (solto) {
+                Spacer(Modifier.weight(1f))
+                Titulo(nav, faixa)
+            }
             BarraMare(
                 mare = mare,
                 fracao = { if (duracao > 0) (posicao.longValue.toFloat() / duracao).coerceIn(0f, 1f) else 0f },
@@ -280,36 +287,45 @@ private fun Painel(nav: Navegador, arte: Arte, estado: Estado, modifier: Modifie
                     posicao.longValue = ms
                     tocador.irPara(ms)
                 },
+                modifier = if (solto) Modifier.widthIn(max = 560.dp).padding(horizontal = 24.dp) else Modifier,
             )
             Row(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 24.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 Tempo { arrasto?.let { it * duracao }?.toLong() ?: posicao.longValue }
                 Tempo { duracao }
             }
-            Row(
-                Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(faixa?.titulo.orEmpty(), Modifier.basicMarquee(iterations = 2), maxLines = 1, style = TituloFaixa)
-                    Text(
-                        faixa?.artista ?: stringResource(R.string.artista_desconhecido),
-                        Modifier.clickable(enabled = faixa?.artista != null && !faixa.video) { faixa?.artista?.let { nav.abrir(Destino.DoArtista(it)) } }.padding(vertical = 3.dp),
-                        color = cores.suave, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                val favorita = faixa != null && faixa.chave in favoritas
-                Botao(
-                    if (favorita) Icones.estrela else Icones.estrelaVazia,
-                    stringResource(if (favorita) R.string.tirar_favorita else R.string.favoritar),
-                    cor = if (favorita) Ouro else cores.texto, tamanho = 28.dp,
-                ) { faixa?.let { app.biblioteca.favoritar(it, !favorita) } }
-            }
+            if (!solto) Titulo(nav, faixa)
             Spacer(Modifier.weight(1f))
             Controles(estado)
             Spacer(Modifier.weight(1f))
             Rodape(nav, estado)
             Spacer(Modifier.height(10.dp))
         }
+    }
+}
+
+@Composable
+private fun Titulo(nav: Navegador, faixa: Faixa?) {
+    val app = lembrarApp()
+    val cores = LocalCores.current
+    val favoritas by app.biblioteca.favoritas.collectAsStateWithLifecycle()
+    Row(
+        Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(faixa?.titulo.orEmpty(), Modifier.basicMarquee(iterations = 2), maxLines = 1, style = TituloFaixa)
+            Text(
+                faixa?.artista ?: stringResource(R.string.artista_desconhecido),
+                Modifier.clickable(enabled = faixa?.artista != null && !faixa.video) { faixa?.artista?.let { nav.abrir(Destino.DoArtista(it)) } }.padding(vertical = 3.dp),
+                color = cores.suave, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        val favorita = faixa != null && faixa.chave in favoritas
+        Botao(
+            if (favorita) Icones.estrela else Icones.estrelaVazia,
+            stringResource(if (favorita) R.string.tirar_favorita else R.string.favoritar),
+            cor = if (favorita) Ouro else cores.texto, tamanho = 28.dp,
+        ) { faixa?.let { app.biblioteca.favoritar(it, !favorita) } }
     }
 }
 

@@ -21,7 +21,7 @@ data class Guardada(
 
 /** Uma mudança feita no celular que ainda não chegou ao servidor. */
 class Envio(val numero: Long, val tipo: Tipo, val dados: List<String>) {
-    enum class Tipo { FAVORITAR, DESFAVORITAR, ESCUTA, PLAYLIST_POR, PLAYLIST_TIRAR, PLAYLIST_NOME, PLAYLIST_APAGAR }
+    enum class Tipo { FAVORITAR, DESFAVORITAR, ESCUTA, PLAYLIST_POR, PLAYLIST_TIRAR, PLAYLIST_NOME, PLAYLIST_APAGAR, PLAYLIST_ORDEM }
 }
 
 /**

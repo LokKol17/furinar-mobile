@@ -69,4 +69,8 @@ class DiversosTest {
         assertNull(melhorRegistro("Moonlit Tide", "Marina Vale", 204, listOf(r("Nada a ver", "Ninguém", 100.0))))
         assertNull(melhorRegistro("x", null, 0, emptyList()))
     }
+
+    @Test fun `inicial no indice`() {
+        assertEquals(listOf("E", "E", "#", null, null), listOf("Éter", "eco", "99 luas", "", null).map(::inicial))
+    }
 }

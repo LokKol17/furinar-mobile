@@ -42,6 +42,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import furinar.R
 import furinar.biblioteca.Album
+import furinar.biblioteca.Escuta
+import kotlin.random.Random
 
 @Composable
 fun Topo(titulo: String, botoes: @Composable RowScope.() -> Unit) {
@@ -63,6 +65,7 @@ fun TelaInicio(nav: Navegador) {
             .sortedByDescending { it.second }.take(12).map { it.first }
     }
     val novos = remember(albuns) { albuns.sortedByDescending { a -> a.faixas.maxOf { it.adicionada } }.take(12) }
+    val esquecidos = remember(albuns, escutas) { esquecidos(albuns, escutas, ouvidos + novos, System.currentTimeMillis()) }
 
     Column(Modifier.fillMaxSize()) {
         Topo(stringResource(R.string.inicio)) {
@@ -80,6 +83,7 @@ fun TelaInicio(nav: Navegador) {
             }
             Prateleira(stringResource(R.string.continue_ouvindo), ouvidos, nav)
             Prateleira(stringResource(R.string.chegou_agora), novos, nav)
+            Prateleira(stringResource(R.string.para_redescobrir), esquecidos, nav)
             if (ouvidos.isEmpty() && novos.isEmpty() && faixas != null) {
                 // Músicas sem álbum nenhum: aponta para a lista em vez de uma tela vazia
                 Vazio(stringResource(R.string.sem_albuns), stringResource(R.string.sem_albuns_dica)) {
@@ -88,6 +92,15 @@ fun TelaInicio(nav: Navegador) {
             }
         }
     }
+}
+
+private const val DIA_MS = 86_400_000L
+
+/** Álbuns sem tocar há um mês, ou nunca tocados. A escolha é outra a cada dia, e a mesma o dia todo. */
+private fun esquecidos(albuns: List<Album>, escutas: Map<String, Escuta>, jaMostrados: List<Album>, agora: Long): List<Album> {
+    val fora = jaMostrados.mapTo(HashSet()) { it.chave }
+    return albuns.filter { a -> a.chave !in fora && a.faixas.all { agora - (escutas[it.chave]?.ultima ?: 0) > 30 * DIA_MS } }
+        .shuffled(Random(agora / DIA_MS)).take(12).takeIf { it.size >= 3 }.orEmpty()
 }
 
 @Composable

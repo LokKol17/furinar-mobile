@@ -37,13 +37,13 @@ import furinar.R
 import furinar.som.Estado
 
 @Composable
-fun MiniPlayer(nav: Navegador, estado: Estado) {
+fun MiniPlayer(nav: Navegador, estado: Estado, modifier: Modifier = Modifier) {
     val tocador = lembrarApp().tocador
     val cores = LocalCores.current
     val faixa = estado.faixa ?: return
     val posicao = lembrarPosicao(tocador, faixa, estado.tocando)
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .drawBehind {
                 drawRect(Brush.verticalGradient(listOf(cores.agua, cores.fundoAgua)))
@@ -80,10 +80,10 @@ fun MiniPlayer(nav: Navegador, estado: Estado) {
 }
 
 @Composable
-fun BarraDeAbas(nav: Navegador) {
+fun BarraDeAbas(nav: Navegador, modifier: Modifier = Modifier) {
     val cores = LocalCores.current
     Row(
-        Modifier.fillMaxWidth().drawBehind { drawRect(cores.fundoAgua) }.navigationBarsPadding().padding(vertical = 5.dp),
+        modifier.fillMaxWidth().drawBehind { drawRect(cores.fundoAgua) }.navigationBarsPadding().padding(vertical = 5.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
     ) {
         listOf(

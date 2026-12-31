@@ -2,6 +2,7 @@ package furinar.som
 
 import android.content.Context
 import android.content.Intent
+import android.media.audiofx.AudioEffect
 import android.os.SystemClock
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -24,11 +25,17 @@ import furinar.Preferencias
 import furinar.biblioteca.Banco
 import furinar.biblioteca.Biblioteca
 import furinar.biblioteca.Faixa
+import furinar.nucleo.EQ_PLANO
 import furinar.nucleo.ErroServidor
 import furinar.nucleo.fatorDoSono
+import furinar.nucleo.lerEq
 import furinar.nucleo.ordemAleatoria
 import furinar.servidor.Armazem
 import furinar.servidor.FabricaDeFontes
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.random.Random
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -42,14 +49,11 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
-import kotlin.random.Random
 
 private const val ERROS_SEGUIDOS = 5
 private const val PASSO_MS = 5_000L
@@ -57,6 +61,9 @@ private const val SALVAR_A_CADA_MS = 15_000L
 private const val ESCUTA_MAXIMA_MS = 4 * 60_000L
 /** Quanto antes da transição o outro player começa a carregar. */
 private const val PREPARO_MS = 12_000L
+
+/** Uma posição guardada a menos disto do fim é a de uma música que terminou. */
+private const val NO_FIM_MS = 1_500L
 
 private val MUSICA: AudioAttributes =
     AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build()
@@ -78,6 +85,12 @@ class Tocador(
     private val escopo: CoroutineScope,
     private val escutas: Escutas,
 ) {
+    /** O que o equalizador aplica, lido na thread do som. */
+    @Volatile
+    private var ganhosEq = EQ_PLANO
+    /** A mesma nos dois players: um equalizador de outro app continua valendo na transição. */
+    private val sessaoDeSom = Util.generateAudioSessionId(contexto)
+
     private val _principal = MutableStateFlow(novoPlayer(comFoco = true))
     /** O player da faixa atual. Só troca numa transição entre músicas. */
     val principal: StateFlow<ExoPlayer> = _principal.asStateFlow()
@@ -121,8 +134,13 @@ class Tocador(
     private var comVideo = false
     /** Quantas vezes o decodificador de vídeo caiu nesta faixa. */
     private var falhasDeImagem = 0
+    private var avisouSessao = false
 
     init {
+        escopo.launch {
+            combine(preferencias.eqLigado.fluxo, preferencias.eqGanhos.fluxo) { ligado, ganhos -> if (ligado) lerEq(ganhos) else EQ_PLANO }
+                .collect { ganhosEq = it }
+        }
         escopo.launch { preferencias.nivelarVolume.fluxo.drop(1).collect { ajustarVolume() } }
         escopo.launch { preferencias.transicao.fluxo.drop(1).collect { ligarRelogio() } }
         escopo.launch {
@@ -137,7 +155,7 @@ class Tocador(
             // MP3 sem índice: avança pela taxa, em vez de não avançar
             DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true),
         ).setLoadErrorHandlingPolicy(Insistencia)
-        return ExoPlayer.Builder(contexto, fontes)
+        return ExoPlayer.Builder(contexto, ComEqualizador(contexto) { ganhosEq }, fontes)
             .setAudioAttributes(MUSICA, comFoco)
             // Fone desconectado pausa, e nunca passa sozinho para o alto-falante
             .setHandleAudioBecomingNoisy(true)
@@ -145,6 +163,7 @@ class Tocador(
             .setMaxSeekToPreviousPositionMs(3_000)
             .build()
             .also {
+                it.audioSessionId = sessaoDeSom
                 it.addListener(Ouvinte(it))
                 it.semVideo(true)
             }
@@ -206,6 +225,20 @@ class Tocador(
         filaMudou()
     }
 
+    /** Muda de lugar na fila sem mexer no que está tocando. */
+    fun mover(chave: Long, para: Int) {
+        val de = fila.indexOfFirst { it.chave == chave }
+        if (de < 0) return
+        val destino = para.coerceIn(0, fila.size - 1)
+        if (de == destino) return
+        val atual = fila[pos].chave
+        val nova = fila.toMutableList().apply { add(destino, removeAt(de)) }
+        // Sem o aleatório, a ordem que o usuário fez é a que vale quando ele voltar
+        fila = if (_estado.value.aleatorio) nova else nova.mapIndexed { i, n -> n.copy(original = i) }
+        pos = fila.indexOfFirst { it.chave == atual }
+        filaMudou()
+    }
+
     /** O servidor foi desconectado: o que só estava lá sai da fila, e o som para se era de lá. */
     fun semServidor() {
         val fica = fila.filter { it.faixa.noCelular }
@@ -257,6 +290,11 @@ class Tocador(
         arrumar()
         ligarRelogio()
     }
+
+    /** Velocidade da música, sem mudar o tom. Volta ao normal quando o app reinicia. */
+    fun andar(velocidade: Float) = player.setPlaybackSpeed(velocidade.coerceIn(.5f, 2f))
+
+    val velocidade get() = player.playbackParameters.speed
 
     fun dormir(quando: Sono?) {
         sono = quando
@@ -413,7 +451,10 @@ class Tocador(
         val sumiu = existe.getOrNull(indice) == null
         val i = existe.take(indice).count { it != null }.coerceAtMost(nova.size - 1)
         // Uma do servidor só começa a baixar quando o usuário mandar tocar
-        carregar(nova, i, if (sumiu) 0 else preferencias.filaPosicaoMs, preparar = nova[i].faixa.noCelular)
+        // Parou no fim da última: recomeça, em vez de acabar assim que o usuário mandar tocar
+        val guardadaEm = preferencias.filaPosicaoMs
+        val acabou = nova[i].faixa.duracaoMs.let { it > 0 && guardadaEm > it - NO_FIM_MS }
+        carregar(nova, i, if (sumiu || acabou) 0 else guardadaEm, preparar = nova[i].faixa.noCelular)
     }
 
     // ---- som ----
@@ -421,6 +462,15 @@ class Tocador(
     private fun tocarAgora() {
         // Vindo de um botão do app, que está na frente; se não estiver, o som sai do mesmo jeito
         runCatching { contexto.startService(Intent(contexto, ServicoMusica::class.java)) }
+        if (!avisouSessao) {
+            avisouSessao = true
+            contexto.sendBroadcast(
+                Intent(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION)
+                    .putExtra(AudioEffect.EXTRA_PACKAGE_NAME, contexto.packageName)
+                    .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, sessaoDeSom)
+                    .putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC),
+            )
+        }
         Util.handlePlayButtonAction(player)
         segurar()
     }
@@ -450,7 +500,7 @@ class Tocador(
                 val paraDormir = fim?.minus(antes)?.let { if (it < 31_000) 200 else it - 30_000 }
                 delay(minOf(PASSO_MS, paraDormir ?: PASSO_MS, ateTransicao() ?: PASSO_MS))
                 val agora = SystemClock.elapsedRealtime()
-                ouvir(agora - antes)
+                ouvir(((agora - antes) * velocidade).toLong())
                 antes = agora
                 if (fim != null) {
                     if (agora >= fim) {
@@ -497,7 +547,7 @@ class Tocador(
     private fun ateTransicao(): Long? {
         val t = duracaoDaTransicao() ?: return null
         val seguinte = vizinha(1)!!
-        val falta = player.duration - player.currentPosition
+        val falta = ((player.duration - player.currentPosition) / velocidade).toLong()
         if (falta > t + PREPARO_MS) return falta - t - PREPARO_MS
         val outro = reserva ?: novoPlayer(comFoco = false).also { reserva = it }
         if (outro.currentMediaItem?.mediaId != "${fila[seguinte].chave}") {
@@ -523,6 +573,7 @@ class Tocador(
         _principal.value = novo
         novo.setAudioAttributes(MUSICA, true)
         novo.pauseAtEndOfMediaItems = false
+        novo.playbackParameters = velho.playbackParameters
         novo.semVideo(!comImagem)
         mudouDeFaixa()
         novo.play()
@@ -594,6 +645,7 @@ class Tocador(
             fila = fila,
             posicao = pos,
             sono = sono,
+            velocidade = velocidade,
             etiquetas = etiquetas,
             proporcao = if (faixa?.video == true) player.videoSize.proporcao else 0f,
             semImagem = falhasDeImagem > 1 || player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }.let { v -> v.isNotEmpty() && v.none { it.isSupported } },

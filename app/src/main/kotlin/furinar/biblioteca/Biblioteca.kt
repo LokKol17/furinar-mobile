@@ -14,6 +14,7 @@ import furinar.nucleo.PlaylistRemota
 import furinar.nucleo.acharDoM3u
 import furinar.nucleo.casar
 import furinar.nucleo.lerM3u
+import furinar.nucleo.naOrdem
 import furinar.nucleo.normalizarBusca
 import furinar.servidor.Servidor
 import furinar.servidor.uriDoServidor
@@ -296,6 +297,13 @@ class Biblioteca(
         val naLista = p.chaves.find { it == faixa.chave || (faixa.remota != null && it == chaveDoServidor(faixa.remota.id)) } ?: return
         if (p.doServidor) servidor.tirarDaPlaylist(p.idLa, naLista.substringAfter(':'))
         else mudarMinhas { banco.definirFaixas(p.numero, p.chaves - naLista) }
+    }
+
+    /** [ordem] são as chaves da playlist, na ordem nova. */
+    suspend fun ordenar(id: String, ordem: List<String>) {
+        val p = playlists.value.find { it.id == id } ?: return
+        if (p.doServidor) servidor.ordenarPlaylist(p.idLa, ordem.map { it.substringAfter(':') })
+        else mudarMinhas { banco.definirFaixas(p.numero, naOrdem(p.chaves, ordem)) }
     }
 
     private val Playlist.idLa get() = id.substringAfter(':')

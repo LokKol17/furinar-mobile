@@ -38,3 +38,7 @@ fun formatarTempo(segundos: Long): String {
     return if (minutos < 60) "$minutos:$resto"
     else "${minutos / 60}:${(minutos % 60).toString().padStart(2, '0')}:$resto"
 }
+
+/** A letra de um texto num índice alfabético: sem acento, e `#` para o que não é letra. */
+fun inicial(texto: String?): String? =
+    texto?.let(::normalizarBusca)?.firstOrNull()?.let { if (it.isLetter()) it.uppercase() else "#" }

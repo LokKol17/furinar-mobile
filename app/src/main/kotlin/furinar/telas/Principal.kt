@@ -21,6 +21,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,6 +31,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
@@ -44,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.dp
@@ -133,8 +136,17 @@ private fun Raiz(nav: Navegador) {
             }
             Column(Modifier.fillMaxSize().livreDosLados()) {
                 Box(Modifier.weight(1f).fillMaxWidth()) { Conteudo(nav) }
-                if (estado.faixa != null) MiniPlayer(nav, estado)
-                BarraDeAbas(nav)
+                // Deitado, a altura é pouca: as duas barras ficam lado a lado
+                val baixa = LocalConfiguration.current.run { screenWidthDp > screenHeightDp && screenHeightDp < 480 }
+                if (baixa && estado.faixa != null) {
+                    Row(Modifier.drawBehind { drawRect(cores.fundoAgua) }.navigationBarsPadding(), verticalAlignment = Alignment.CenterVertically) {
+                        MiniPlayer(nav, estado, Modifier.weight(1f))
+                        BarraDeAbas(nav, Modifier.width(312.dp))
+                    }
+                } else {
+                    if (estado.faixa != null) MiniPlayer(nav, estado)
+                    BarraDeAbas(nav)
+                }
             }
             AnimatedVisibility(
                 nav.player && estado.faixa != null,

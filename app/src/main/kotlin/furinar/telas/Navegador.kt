@@ -36,8 +36,11 @@ sealed interface Folha {
     data class NovaPlaylist(val faixas: List<Faixa>) : Folha
     data class RenomearPlaylist(val playlist: Playlist) : Folha
     data class ApagarPlaylist(val playlist: Playlist) : Folha
+    data class OrdenarPlaylist(val playlist: Playlist) : Folha
     data object Fila : Folha
     data object Dormir : Folha
+    /** Equalizador e velocidade. */
+    data object Som : Folha
     data object SairDoServidor : Folha
 }
 

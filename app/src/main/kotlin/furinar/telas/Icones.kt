@@ -40,6 +40,8 @@ object Icones {
     val biblioteca by traco("M5,4v16M10,4v16M14.5,4.7 L19.2,19.7")
     val busca by traco(circulo(11f, 11f, 6.5f), "M20,20 L15.7,15.7")
     val ajustes by traco("M4,7h9M17,7h3M4,17h3M11,17h9", circulo(15f, 7f, 2f), circulo(9f, 17f, 2f))
+    val equalizador by traco("M6,4v8M6,16v4M12,4v2M12,10v10M18,4v10M18,18v2", circulo(6f, 14f, 2f), circulo(12f, 8f, 2f), circulo(18f, 16f, 2f))
+    val arrastar by traco("M5,9h14M5,15h14")
     val ordem by traco("M4,7h14M4,12h9M4,17h5")
     val onda by traco("M12,3v18M7,7v10M17,7v10M2.5,10v4M21.5,10v4")
     val nota by traco("M9,18V6 L19,4v12", circulo(6.5f, 18f, 2.5f), circulo(16.5f, 16f, 2.5f))
