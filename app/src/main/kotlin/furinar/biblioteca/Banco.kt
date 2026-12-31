@@ -1,0 +1,151 @@
+package furinar.biblioteca
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.Cursor
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+
+/**
+ * O que é do usuário e o que custa caro refazer. A lista de músicas não fica
+ * aqui: ela vem do índice do Android. Tudo usa o caminho como chave.
+ * Bloqueia: nunca chamar na thread da tela.
+ */
+class Banco(contexto: Context) : SQLiteOpenHelper(contexto, "furinar.db", null, 1) {
+    init {
+        setWriteAheadLoggingEnabled(true)
+    }
+
+    override fun onConfigure(db: SQLiteDatabase) = db.setForeignKeyConstraintsEnabled(true)
+
+    override fun onCreate(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE favoritas(caminho TEXT PRIMARY KEY, quando INTEGER NOT NULL) WITHOUT ROWID")
+        db.execSQL("CREATE TABLE escutas(caminho TEXT PRIMARY KEY, vezes INTEGER NOT NULL, ultima INTEGER NOT NULL) WITHOUT ROWID")
+        db.execSQL("CREATE TABLE playlists(id INTEGER PRIMARY KEY AUTOINCREMENT, nome TEXT NOT NULL)")
+        db.execSQL(
+            "CREATE TABLE playlist_faixas(playlist INTEGER NOT NULL REFERENCES playlists(id) ON DELETE CASCADE, " +
+                "posicao INTEGER NOT NULL, caminho TEXT NOT NULL, PRIMARY KEY(playlist, posicao)) WITHOUT ROWID",
+        )
+        db.execSQL("CREATE TABLE fila(posicao INTEGER PRIMARY KEY, caminho TEXT NOT NULL, original INTEGER NOT NULL)")
+        // `modificada` invalida a medida quando o arquivo muda
+        db.execSQL("CREATE TABLE mares(caminho TEXT PRIMARY KEY, modificada INTEGER NOT NULL, pontos BLOB)")
+        db.execSQL("CREATE TABLE letras(caminho TEXT PRIMARY KEY, texto TEXT, quando INTEGER NOT NULL)")
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, antiga: Int, nova: Int) = Unit
+
+    private inline fun <T> ler(sql: String, vararg args: String, linha: (Cursor) -> T): List<T> =
+        readableDatabase.rawQuery(sql, args).use { c ->
+            buildList(c.count) { while (c.moveToNext()) add(linha(c)) }
+        }
+
+    private inline fun transacao(bloco: SQLiteDatabase.() -> Unit) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.bloco()
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun favoritas(): List<String> =
+        ler("SELECT caminho FROM favoritas ORDER BY quando DESC") { it.getString(0) }
+
+    fun favoritar(caminho: String, sim: Boolean) {
+        if (sim) {
+            writableDatabase.execSQL("INSERT OR IGNORE INTO favoritas VALUES(?, ?)", arrayOf<Any>(caminho, System.currentTimeMillis()))
+        } else {
+            writableDatabase.delete("favoritas", "caminho = ?", arrayOf(caminho))
+        }
+    }
+
+    fun escutas(): Map<String, Escuta> =
+        ler("SELECT caminho, vezes, ultima FROM escutas") { it.getString(0) to Escuta(it.getInt(1), it.getLong(2)) }.toMap()
+
+    fun contar(caminho: String, quando: Long) = writableDatabase.execSQL(
+        "INSERT INTO escutas VALUES(?1, 1, ?2) ON CONFLICT(caminho) DO UPDATE SET vezes = vezes + 1, ultima = ?2"
+            .takeIf { temUpsert } ?: "INSERT OR REPLACE INTO escutas VALUES(?1, " +
+            "COALESCE((SELECT vezes FROM escutas WHERE caminho = ?1), 0) + 1, ?2)",
+        arrayOf<Any>(caminho, quando),
+    )
+
+    /** O SQLite só tem `ON CONFLICT DO UPDATE` desde a 3.24 (Android 11). */
+    private val temUpsert get() = android.os.Build.VERSION.SDK_INT >= 30
+
+    fun playlists(): List<Playlist> {
+        val faixas = ler("SELECT playlist, caminho FROM playlist_faixas ORDER BY playlist, posicao") {
+            it.getLong(0) to it.getString(1)
+        }.groupBy({ it.first }, { it.second })
+        return ler("SELECT id, nome FROM playlists ORDER BY nome COLLATE NOCASE") {
+            Playlist(it.getLong(0), it.getString(1), faixas[it.getLong(0)].orEmpty())
+        }
+    }
+
+    fun criarPlaylist(nome: String): Long =
+        writableDatabase.insertOrThrow("playlists", null, ContentValues().apply { put("nome", nome) })
+
+    fun renomearPlaylist(id: Long, nome: String) {
+        writableDatabase.update("playlists", ContentValues().apply { put("nome", nome) }, "id = ?", arrayOf("$id"))
+    }
+
+    fun apagarPlaylist(id: Long) {
+        writableDatabase.delete("playlists", "id = ?", arrayOf("$id"))
+    }
+
+    fun definirFaixas(playlist: Long, caminhos: List<String>) = transacao {
+        delete("playlist_faixas", "playlist = ?", arrayOf("$playlist"))
+        compileStatement("INSERT INTO playlist_faixas VALUES(?, ?, ?)").use { s ->
+            caminhos.forEachIndexed { i, c ->
+                s.bindLong(1, playlist)
+                s.bindLong(2, i.toLong())
+                s.bindString(3, c)
+                s.executeInsert()
+            }
+        }
+    }
+
+    /** A fila na ordem em que toca, com a posição de cada faixa antes do aleatório. */
+    fun fila(): List<Pair<String, Int>> =
+        ler("SELECT caminho, original FROM fila ORDER BY posicao") { it.getString(0) to it.getInt(1) }
+
+    fun guardarFila(fila: List<Pair<String, Int>>) = transacao {
+        delete("fila", null, null)
+        compileStatement("INSERT INTO fila VALUES(?, ?, ?)").use { s ->
+            fila.forEachIndexed { i, (caminho, original) ->
+                s.bindLong(1, i.toLong())
+                s.bindString(2, caminho)
+                s.bindLong(3, original.toLong())
+                s.executeInsert()
+            }
+        }
+    }
+
+    /** `null` = ainda não medida; vazia = medida, mas sem desenho. */
+    fun mare(faixa: Faixa): FloatArray? =
+        ler("SELECT pontos FROM mares WHERE caminho = ? AND modificada = ?", faixa.caminho, "${faixa.modificada}") { c ->
+            val b = c.getBlob(0) ?: ByteArray(0)
+            FloatArray(b.size) { (b[it].toInt() and 255) / 255f }
+        }.firstOrNull()
+
+    fun guardarMare(faixa: Faixa, pontos: FloatArray?) {
+        writableDatabase.insertWithOnConflict("mares", null, ContentValues().apply {
+            put("caminho", faixa.caminho)
+            put("modificada", faixa.modificada)
+            put("pontos", pontos?.let { p -> ByteArray(p.size) { (p[it] * 255).toInt().toByte() } } ?: ByteArray(0))
+        }, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    /** Resposta guardada da internet: o texto (`null` = "não tem") e quando foi. */
+    fun letra(caminho: String): Pair<String?, Long>? =
+        ler("SELECT texto, quando FROM letras WHERE caminho = ?", caminho) { it.getString(0) to it.getLong(1) }.firstOrNull()
+
+    fun guardarLetra(caminho: String, texto: String?) {
+        writableDatabase.insertWithOnConflict("letras", null, ContentValues().apply {
+            put("caminho", caminho)
+            put("texto", texto)
+            put("quando", System.currentTimeMillis())
+        }, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+}
