@@ -4,6 +4,17 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/), e
 
 ## [Unreleased]
 
+## [0.7.5] - 2027-01-01
+
+### Adicionado
+
+- "Contar um problema ou ideia", nas Configurações: abre uma mensagem começada no GitHub ou no e-mail, com a versão do app, a do Android e o modelo do celular. Você vê tudo antes de enviar.
+- Depois de alguns dias de uso, o Início pergunta, uma única vez, o que você acha do app.
+
+### Corrigido
+
+- Em inglês, a tela de boas-vindas dizia que nada saía do aparelho, mas a busca de letras na internet envia o nome da música. Agora ela fala só dos arquivos, que de fato não saem.
+
 ## [0.7.4] - 2027-01-01
 
 ### Adicionado

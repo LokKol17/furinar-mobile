@@ -52,6 +52,7 @@ sealed interface Folha {
     /** Equalizador e velocidade. */
     data object Som : Folha
     data object SairDoServidor : Folha
+    data object Opiniao : Folha
 }
 
 /** Onde o usuário está no app. */
@@ -66,6 +67,8 @@ class Navegador {
     /** Saiu da tela cheia com o celular deitado: não volta até ficar em pé. */
     var semCheia by mutableStateOf(false)
     var folha by mutableStateOf<Folha?>(null)
+    /** O convite para contar o que acha do app está à vista no Início. */
+    var convite by mutableStateOf(false)
     /** Se o Android deixa ler as músicas do celular. */
     var permitido by mutableStateOf(false)
     val recados = SnackbarHostState()

@@ -161,6 +161,7 @@ fun TelaConfiguracoes(nav: Navegador) {
                     runCatching { reporCopia.launch(arrayOf("*/*")) }
                 }
                 Secao(R.string.sobre)
+                LinhaDeMenu(null, stringResource(R.string.opiniao), detalhe = stringResource(R.string.opiniao_resumo)) { nav.folha = Folha.Opiniao }
                 versaoNova?.let { v -> LinhaDeMenu(null, stringResource(R.string.versao_nova, v), detalhe = stringResource(R.string.versao_nova_ver), cor = MaterialTheme.colorScheme.primary) { abrirVersao(v) } }
                 Chave(R.string.avisar_versao, R.string.avisar_versao_texto, avisarVersao) {
                     p.avisarVersao.valor = it

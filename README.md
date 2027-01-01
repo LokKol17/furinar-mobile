@@ -140,7 +140,7 @@ You need Android 8.0 or newer.
 
 **To update**, install the new version over the old one: nothing is lost. Furinar tells you when there is one.
 
-Something wrong? Tell us in [Issues](https://github.com/LokKol17/furinar-mobile/issues), with your phone model and Android version.
+Something wrong, or an idea? In the app, tap **Settings › Report a problem or idea**, or open an [issue](https://github.com/LokKol17/furinar-mobile/issues).
 
 ## What goes online
 

@@ -85,6 +85,7 @@ fun Folhas(nav: Navegador) {
         is Folha.OrdenarPlaylist -> Subindo(fechar, inteira = true) { FolhaDaOrdem(f.playlist) }
         Folha.Dormir -> Subindo(fechar, inteira = true) { Dormir(fechar) }
         Folha.Som -> Subindo(fechar, inteira = true) { FolhaSom() }
+        Folha.Opiniao -> Subindo(fechar, inteira = true) { FolhaOpiniao(recado, fechar) }
         is Folha.NovaPlaylist -> DialogoDeNome(R.string.nova_playlist, "", R.string.criar, fechar, app.servidor.conta.value != null) { nome, noServidor ->
             escopo.launch {
                 try {

@@ -19,7 +19,7 @@ import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
-private const val REPOSITORIO = "LokKol17/furinar-mobile"
+const val REPOSITORIO = "LokKol17/furinar-mobile"
 private const val DIA_MS = 86_400_000L
 private const val LIMITE = 512 * 1024
 

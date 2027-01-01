@@ -15,8 +15,8 @@ android {
         applicationId = "io.github.lokkol17.furinar"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.7.4"
+        versionCode = 10
+        versionName = "0.7.5"
     }
     buildFeatures {
         compose = true

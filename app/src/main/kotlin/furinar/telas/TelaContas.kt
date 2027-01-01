@@ -186,7 +186,7 @@ private fun Erro(texto: String?) {
     if (texto != null) Text(texto, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error, lineHeight = 21.sp)
 }
 
-private fun abrirPagina(contexto: Context, endereco: String) {
+fun abrirPagina(contexto: Context, endereco: String) {
     // Um celular sem navegador não abre, e não há o que fazer por ele
     runCatching { contexto.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(endereco))) }
 }

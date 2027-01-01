@@ -140,7 +140,7 @@ MP4, MKV, WebM e AVI das pastas que você escolher, em tela cheia.
 
 **Para atualizar**, instale a versão nova por cima da antiga: nada se perde. O Furinar avisa quando sai uma.
 
-Algo errado? Conte em [Issues](https://github.com/LokKol17/furinar-mobile/issues), com o modelo do celular e a versão do Android.
+Algo errado, ou uma ideia? No app, toque em **Configurações › Contar um problema ou ideia**, ou abra uma [issue](https://github.com/LokKol17/furinar-mobile/issues).
 
 ## O que vai para a internet
 

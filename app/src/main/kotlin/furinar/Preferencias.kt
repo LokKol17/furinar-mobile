@@ -66,6 +66,9 @@ class Preferencias(contexto: Context) {
     /** A que o usuário mandou parar de mostrar no início. */
     val versaoDispensada = texto("versao_dispensada", "")
 
+    /** O convite para contar o que acha do app já apareceu; é um só. */
+    val convidou = logica("convidou", false)
+
     /** As últimas buscas, uma por linha, da mais nova para a mais antiga. Só neste celular. */
     val buscas = texto("buscas", "")
 

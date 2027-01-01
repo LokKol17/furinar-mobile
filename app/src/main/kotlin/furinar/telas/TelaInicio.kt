@@ -146,7 +146,7 @@ fun TelaInicio(nav: Navegador, arte: Arte) {
         }
         LazyColumn(Modifier.fillMaxSize(), lista, contentPadding = PaddingValues(bottom = 24.dp)) {
             item(key = "palco") { PalcoDoInicio(nav, arte, estado, altura, deitado, todas) }
-            item(key = "versao") { VersaoNova() }
+            item(key = "versao") { VersaoNova(nav) }
             if (hoje.misturas.isNotEmpty()) item(key = "misturas") {
                 Cabeca(stringResource(R.string.embaralhar_so))
                 LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -386,23 +386,17 @@ fun lembrarPaginaDaVersao(): (String) -> Unit {
 }
 
 @Composable
-private fun VersaoNova() {
+private fun VersaoNova(nav: Navegador) {
     val app = lembrarApp()
     val nova by app.atualizacao.nova.collectAsStateWithLifecycle()
     val dispensada by app.preferencias.versaoDispensada.fluxo.collectAsStateWithLifecycle()
     val abrir = lembrarPaginaDaVersao()
-    val versao = nova?.takeIf { it != dispensada } ?: return
-    Row(
-        Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp).widthIn(max = 560.dp).fillMaxWidth().clip(CantoCartao)
-            .background(MaterialTheme.colorScheme.surfaceVariant).clickable(role = Role.Button) { abrir(versao) }.padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.versao_nova, versao), fontWeight = FontWeight.SemiBold)
-            Text(stringResource(R.string.versao_nova_ver), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.5.sp)
-        }
-        Botao(Icones.fechar, stringResource(R.string.dispensar), tamanho = 20.dp) { app.preferencias.versaoDispensada.valor = versao }
-    }
+    // Um aviso por vez
+    val versao = nova?.takeIf { it != dispensada } ?: return Convite(nav)
+    CartaoDeAviso(
+        stringResource(R.string.versao_nova, versao), stringResource(R.string.versao_nova_ver),
+        aoAbrir = { abrir(versao) }, aoDispensar = { app.preferencias.versaoDispensada.valor = versao },
+    )
 }
 
 @Composable
