@@ -165,7 +165,7 @@ fun BarraMare(
                             if (molhar != null) drawRect(brilho, Offset(0f, linha + 1), Size(w, size.height - linha - 1))
                             drawPath(contorno, cores.acento, style = grosso)
                         }
-                        drawLine(cores.texto.copy(alpha = if (molhar != null) .1f else .22f), Offset(0f, linha), Offset(w, linha), 1.dp.toPx())
+                        if (molhar == null) drawLine(cores.texto.copy(alpha = .22f), Offset(0f, linha), Offset(w, linha), 1.dp.toPx())
                     } else {
                         drawLine(cores.texto.copy(alpha = .36f), Offset(x, linha), Offset(w, linha), 2.dp.toPx())
                         drawLine(cores.acento, Offset(0f, linha), Offset(x, linha), 3.6.dp.toPx(), StrokeCap.Round)
