@@ -94,6 +94,14 @@ MP4, MKV, WebM e AVI das pastas que você escolher, em tela cheia.
 
 <img src="docs/imagens/video.webp" width="100%" alt="Um videoclipe em tela cheia com a letra por cima" />
 
+### Para quem gosta de abrir o capô
+
+- **Seus arquivos, intactos.** O servidor manda o original, nunca uma cópia convertida
+- **Volume nivelado direito.** ReplayGain, e também as etiquetas `R128` próprias do Opus, na mesma referência
+- **As ondas são medidas, não desenhadas.** O celular decodifica cada música para calcular o volume, uma vez só
+- **Cuidado com o seu acesso.** O código nunca vai no endereço, onde poderia parar em registros, e redirecionamentos são recusados
+- **Sem rastreador para achar.** Nenhuma biblioteca de anúncio, estatística ou relatório de falhas no APK. O código está todo aqui
+
 <details>
 <summary><b>Todos os recursos</b></summary>
 

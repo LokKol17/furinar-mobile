@@ -94,6 +94,14 @@ MP4, MKV, WebM and AVI from the folders you pick, in full screen.
 
 <img src="docs/imagens/video.webp" width="100%" alt="A music video in full screen with lyrics over it" />
 
+### For those who look under the hood
+
+- **Your files, untouched.** The server sends the original, never a converted copy
+- **Even volume, done right.** ReplayGain, plus Opus's own `R128` tags, brought to the same reference
+- **The waves are measured, not drawn.** The phone decodes each song to work out its loudness, once
+- **Careful with your login.** The token never goes in an address, where it could end up in logs, and redirects are refused
+- **No trackers to find.** No ad, analytics or crash reporting library in the APK. The code is all here
+
 <details>
 <summary><b>Every feature</b></summary>
 
