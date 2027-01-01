@@ -4,6 +4,13 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/), e
 
 ## [Unreleased]
 
+## [0.7.3] - 2027-01-01
+
+### Corrigido
+
+- Arrastar a capa de lado várias vezes seguidas podia deixá-la parada fora do lugar, no Início e no player. O gesto de fechar o player para baixo tinha o mesmo defeito.
+- O nome do cartão "Chegaram agora" não cabia; virou "Novas".
+
 ## [0.7.2] - 2027-01-01
 
 ### Adicionado

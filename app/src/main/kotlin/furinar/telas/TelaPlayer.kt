@@ -1,8 +1,6 @@
 package furinar.telas
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -37,7 +35,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,7 +73,6 @@ import furinar.nucleo.formatarTempo
 import furinar.som.Estado
 import furinar.som.Repetir
 import kotlin.math.abs
-import kotlinx.coroutines.launch
 
 /** Palco em cima (capa ou letra), água embaixo (controles), e a Maré entre os dois. */
 @Composable
@@ -84,20 +80,23 @@ fun TelaPlayer(nav: Navegador, arte: Arte) {
     val app = lembrarApp()
     val estado by app.tocador.estado.collectAsStateWithLifecycle()
     val cores = LocalCores.current
-    val escopo = rememberCoroutineScope()
-    val desceu = remember { Animatable(0f) }
+    val desceu = lembrarPuxao(minimo = 0f)
+    // Reaberto antes de acabar de fechar: volta ao lugar
+    LaunchedEffect(nav.player) { if (nav.player) desceu.soltar() }
     val limite = with(LocalDensity.current) { 110.dp.toPx() }
 
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            .graphicsLayer { translationY = desceu.value }
+            .graphicsLayer { translationY = desceu.valor }
             .drawBehind { drawRect(cores.fundo) }
             .draggable(
-                rememberDraggableState { d -> escopo.launch { desceu.snapTo((desceu.value + d).coerceAtLeast(0f)) } },
+                rememberDraggableState(desceu::mover),
                 Orientation.Vertical,
                 onDragStopped = { v ->
-                    if (desceu.value > limite || (v > 1800 && desceu.value > 0)) nav.player = false else desceu.animateTo(0f)
+                    val onde = desceu.valor
+                    // Fechando, a tela desce de onde o dedo a deixou
+                    if (onde > limite || (v > 1800 && onde > 0)) nav.player = false else desceu.soltar()
                 },
             )
             // Nada atrás do player recebe toque
@@ -137,7 +136,7 @@ fun TelaPlayer(nav: Navegador, arte: Arte) {
 private fun Palco(nav: Navegador, arte: Arte, estado: Estado, modifier: Modifier, solto: Boolean = false) {
     val app = lembrarApp()
     val cores = LocalCores.current
-    val lado = remember { Animatable(0f) }
+    val lado = lembrarPuxao()
     val video = estado.faixa?.video == true
     val letraNoVideo by app.preferencias.letraNoVideo.fluxo.collectAsStateWithLifecycle()
     val verLetra = if (video) letraNoVideo else nav.verLetra
@@ -181,25 +180,23 @@ private fun Palco(nav: Navegador, arte: Arte, estado: Estado, modifier: Modifier
 
 /** Arrastar de lado passa para a próxima ou volta para a anterior. */
 @Composable
-fun Modifier.trocaDeMusica(lado: Animatable<Float, AnimationVector1D>): Modifier {
+fun Modifier.trocaDeMusica(lado: Puxao): Modifier {
     val tocador = lembrarApp().tocador
-    val escopo = rememberCoroutineScope()
     val limite = with(LocalDensity.current) { 80.dp.toPx() }
     return draggable(
-        rememberDraggableState { d -> escopo.launch { lado.snapTo(lado.value + d) } },
+        rememberDraggableState(lado::mover),
         Orientation.Horizontal,
         onDragStopped = { v ->
-            val foi = lado.value
+            val foi = lado.soltar()
             if (abs(foi) > limite || (abs(v) > 1500 && foi * v > 0)) {
                 if (foi < 0) tocador.proxima() else tocador.anterior()
             }
-            lado.animateTo(0f)
         },
     )
 }
 
-fun Modifier.segueODedo(lado: Animatable<Float, AnimationVector1D>) =
-    graphicsLayer { translationX = lado.value * .6f; alpha = 1f - (abs(lado.value) / size.width).coerceIn(0f, .7f) }
+fun Modifier.segueODedo(lado: Puxao) =
+    graphicsLayer { translationX = lado.valor * .6f; alpha = 1f - (abs(lado.valor) / size.width).coerceIn(0f, .7f) }
 
 /** Quanto o fundo escurece por cima da capa desfocada, para o texto se ler. */
 private const val VEU_DA_LETRA = .78f

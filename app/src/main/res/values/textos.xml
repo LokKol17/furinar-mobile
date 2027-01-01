@@ -246,6 +246,7 @@
     <string name="copia_reposta_parte">Backup restored. %1$d of its %2$d songs are in your library.</string>
     <string name="mudar_a_ordem">Change the order</string>
     <string name="parou_em">%1$s, stopped at %2$s</string>
+    <string name="novas">New</string>
     <string name="ver_todas">See all</string>
     <string name="abrir_lista">Open the list</string>
     <string name="esquecidas">Forgotten</string>

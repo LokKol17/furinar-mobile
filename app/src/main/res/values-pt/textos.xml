@@ -245,6 +245,7 @@
     <string name="copia_reposta_parte">Cópia restaurada. %1$d das %2$d músicas dela estão na sua biblioteca.</string>
     <string name="mudar_a_ordem">Mudar a ordem</string>
     <string name="parou_em">%1$s, parou em %2$s</string>
+    <string name="novas">Novas</string>
     <string name="ver_todas">Ver todas</string>
     <string name="abrir_lista">Abrir a lista</string>
     <string name="esquecidas">Esquecidas</string>

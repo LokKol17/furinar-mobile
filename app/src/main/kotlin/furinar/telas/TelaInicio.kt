@@ -3,7 +3,6 @@ package furinar.telas
 import android.content.Intent
 import android.content.res.Resources
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -205,7 +204,7 @@ private fun PalcoDoInicio(nav: Navegador, arte: Arte, estado: Estado, alturaDaCa
     val faixa = estado.faixa ?: nav.sorteada
     val posicao = lembrarPosicao(app.tocador, faixa, estado.tocando)
     val mare = lembrarMare(faixa)
-    val lado = remember { Animatable(0f) }
+    val lado = lembrarPuxao()
     val duracao = if (temFila) estado.duracaoMs else 0
     val tocar = { if (temFila) app.tocador.alternar() else if (faixa != null) app.tocador.tocarEmbaralhado(app.tocador.tocaveis(todas), faixa) }
     val abrir = { if (temFila) nav.player = true else tocar() }
@@ -219,7 +218,7 @@ private fun PalcoDoInicio(nav: Navegador, arte: Arte, estado: Estado, alturaDaCa
             Modifier.fillMaxWidth().height(alturaDaCapa).clickable(remember { MutableInteractionSource() }, null, onClickLabel = oQueAbre, onClick = abrir),
             tween(450), label = "capa",
         ) { a ->
-            Box(Modifier.fillMaxSize().drawBehind { if (deitado || a.capa == null || lado.value != 0f) nevoa(a, cores, 0f) }) {
+            Box(Modifier.fillMaxSize().drawBehind { if (deitado || a.capa == null || lado.valor != 0f) nevoa(a, cores, 0f) }) {
                 if (!deitado) a.capa?.let { Image(it, null, Modifier.fillMaxSize().segueODedo(lado), contentScale = ContentScale.Crop) }
             }
         }
@@ -303,7 +302,7 @@ private fun nomeDa(m: Mistura): String = when (val d = m.destino) {
     Destino.Favoritas -> stringResource(R.string.favoritas)
     Destino.MaisTocadas -> stringResource(R.string.mais_tocadas)
     Destino.Esquecidas -> stringResource(R.string.esquecidas)
-    Destino.Novas -> stringResource(R.string.chegou_agora)
+    Destino.Novas -> stringResource(R.string.novas)
     Destino.Baixadas -> stringResource(R.string.baixadas)
     is Destino.DaDecada -> nomeDaDecada(d.ano)
     else -> m.nome.orEmpty()
