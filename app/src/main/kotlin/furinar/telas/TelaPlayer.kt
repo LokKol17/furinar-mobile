@@ -50,6 +50,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -200,6 +204,23 @@ private fun DrawScope.nevoa(a: Arte, cores: Cores, veu: Float) {
     if (veu > 0) drawRect(cores.fundo.copy(alpha = veu))
 }
 
+/**
+ * A água do painel, com a capa refletida a partir da crista das ondas. O painel
+ * mostra da linha para baixo, e a Maré, o que sobe dela: o desenho é o mesmo.
+ */
+private fun DrawScope.agua(arte: Arte, cores: Cores, altura: Float) {
+    val linha = ALTURA_MARE.toPx()
+    drawRect(Brush.verticalGradient(0f to cores.agua, .62f to cores.fundoAgua, startY = linha, endY = altura), size = Size(size.width, altura))
+    val reflexo = arte.reflexo ?: return
+    val sobra = 24.dp.toPx()
+    val crista = linha - CRISTA.toPx()
+    drawImage(
+        reflexo, dstOffset = IntOffset(-sobra.toInt(), crista.toInt()),
+        dstSize = IntSize((size.width + 2 * sobra).toInt(), ((size.width + sobra) * ALTURA_REFLEXO + CRISTA.toPx()).coerceAtMost(altura - crista).toInt()),
+        filterQuality = FilterQuality.Medium,
+    )
+}
+
 @Composable
 private fun Capa(arte: Arte, solta: Boolean, modifier: Modifier) {
     val cores = LocalCores.current
@@ -257,18 +278,11 @@ private fun Painel(nav: Navegador, arte: Arte, estado: Estado, modifier: Modifie
     val seguinte = estado.fila.getOrNull(estado.posicao + 1)?.faixa
     LaunchedEffect(faixa, seguinte, inteira(seguinte)) { seguinte?.let { app.mares.ler(it) } }
 
+    var altura by remember { mutableIntStateOf(0) }
     Box(modifier) {
         if (!solto) Box(
-            Modifier.fillMaxSize().padding(top = ALTURA_MARE).drawBehind {
-                drawRect(Brush.verticalGradient(0f to cores.agua, .62f to cores.fundoAgua))
-                arte.reflexo?.let {
-                    val sobra = 24.dp.toPx()
-                    drawImage(
-                        it, dstOffset = IntOffset(-sobra.toInt(), 0),
-                        dstSize = IntSize((size.width + 2 * sobra).toInt(), ((size.width + sobra) * ALTURA_REFLEXO).toInt().coerceAtMost(size.height.toInt())),
-                        filterQuality = FilterQuality.Medium,
-                    )
-                }
+            Modifier.fillMaxSize().onSizeChanged { altura = it.height }.drawBehind {
+                clipRect(top = ALTURA_MARE.toPx()) { agua(arte, cores, size.height) }
             },
         )
         Column(Modifier.fillMaxSize().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -288,6 +302,7 @@ private fun Painel(nav: Navegador, arte: Arte, estado: Estado, modifier: Modifie
                     tocador.irPara(ms)
                 },
                 modifier = if (solto) Modifier.widthIn(max = 560.dp).padding(horizontal = 24.dp) else Modifier,
+                agua = if (solto) null else { { agua(arte, cores, altura.toFloat()) } },
             )
             Row(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 24.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 Tempo { arrasto?.let { it * duracao }?.toLong() ?: posicao.longValue }

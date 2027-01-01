@@ -28,10 +28,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -53,6 +57,8 @@ import furinar.nucleo.formatarTempo
 
 /** Da linha d'água para cima, até onde a maré alcança. */
 val ALTURA_MARE = 44.dp
+/** A crista mais alta, contada da linha d'água. */
+val CRISTA = 40.dp
 /** Da linha para baixo, só para a gota e o dedo. */
 private val ABAIXO = 24.dp
 
@@ -60,6 +66,9 @@ private val ABAIXO = 24.dp
  * A barra de progresso: o volume da música inteira desenhado na superfície da
  * água. Sem [mare], uma linha lisa que funciona do mesmo jeito. [fracao] é
  * lida ao desenhar, para o avanço não refazer a tela.
+ *
+ * Com [agua], que pinta a partir do canto de cima da barra, a onda é a mesma
+ * água que continua embaixo dela; sem, é só translúcida.
  */
 @Composable
 fun BarraMare(
@@ -69,8 +78,10 @@ fun BarraMare(
     aoArrastar: (Float?) -> Unit,
     aoBuscar: (Float) -> Unit,
     modifier: Modifier = Modifier,
+    agua: (DrawScope.() -> Unit)? = null,
 ) {
     val cores = LocalCores.current
+    val pintar by rememberUpdatedState(agua)
     val buscar by rememberUpdatedState(aoBuscar)
     val avisar by rememberUpdatedState(aoArrastar)
     var arrasto by remember { mutableStateOf<Float?>(null) }
@@ -115,7 +126,7 @@ fun BarraMare(
         Box(
             Modifier.fillMaxSize().drawWithCache {
                 val linha = ALTURA_MARE.toPx()
-                val alto = 40.dp.toPx()
+                val alto = CRISTA.toPx()
                 val w = size.width
                 val contorno = Path()
                 val corpo = Path()
@@ -124,8 +135,14 @@ fun BarraMare(
                 val borda = 11.dp.toPx() // a gota nunca sai pela metade
                 val fino = Stroke(2.dp.toPx(), join = StrokeJoin.Round)
                 val grosso = Stroke(3.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                // O que já tocou acende a água perto da superfície, e some no fundo
+                val brilho = Brush.verticalGradient(
+                    0f to cores.acento.copy(alpha = .55f), .6f to cores.acento.copy(alpha = .22f), 1f to cores.acento.copy(alpha = 0f),
+                    startY = linha - alto, endY = size.height,
+                )
                 onDrawBehind {
                     val x = posicao() * w
+                    val molhar = pintar
                     if (mare != null) {
                         if (subida.value != desenhada) {
                             desenhada = subida.value
@@ -141,13 +158,14 @@ fun BarraMare(
                             corpo.lineTo(w, linha + 1)
                             corpo.close()
                         }
-                        drawPath(corpo, cores.agua)
+                        if (molhar != null) clipPath(corpo) { molhar() } else drawPath(corpo, cores.agua.copy(alpha = .5f))
                         drawPath(contorno, cores.texto.copy(alpha = .36f), style = fino)
                         clipRect(right = x) {
-                            drawPath(corpo, cores.acento.copy(alpha = .5f))
+                            drawPath(corpo, brilho)
+                            if (molhar != null) drawRect(brilho, Offset(0f, linha + 1), Size(w, size.height - linha - 1))
                             drawPath(contorno, cores.acento, style = grosso)
                         }
-                        drawLine(cores.texto.copy(alpha = .22f), Offset(0f, linha), Offset(w, linha), 1.dp.toPx())
+                        drawLine(cores.texto.copy(alpha = if (molhar != null) .1f else .22f), Offset(0f, linha), Offset(w, linha), 1.dp.toPx())
                     } else {
                         drawLine(cores.texto.copy(alpha = .36f), Offset(x, linha), Offset(w, linha), 2.dp.toPx())
                         drawLine(cores.acento, Offset(0f, linha), Offset(x, linha), 3.6.dp.toPx(), StrokeCap.Round)

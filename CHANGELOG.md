@@ -4,6 +4,12 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/), e
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-31
+
+### Alterado
+
+- As ondas da Maré agora são água, e não uma cor chapada: o reflexo da capa começa na crista e continua para baixo. O que já tocou ganha um brilho da cor da capa, que some no fundo.
+
 ## [0.7.0] - 2026-12-31
 
 ### Adicionado
