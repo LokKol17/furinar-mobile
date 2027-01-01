@@ -10,7 +10,7 @@
 
 <img src="docs/imagens/player.webp" width="24%" alt="O player: a capa se desfaz no próprio reflexo, e a barra de progresso é a linha d'água, com o desenho do volume da música" />
 <img src="docs/imagens/letra.webp" width="24%" alt="Letra sincronizada enchendo conforme é cantada" />
-<img src="docs/imagens/albuns.webp" width="24%" alt="Grade de álbuns" />
+<img src="docs/imagens/playlist.webp" width="24%" alt="Uma playlist, com as capas dela refletidas na água e o botão de embaralhar" />
 <img src="docs/imagens/inicio.webp" width="24%" alt="Início, com a última música, o botão de embaralhar e as músicas recentes" />
 
 <img src="docs/imagens/video.webp" width="97%" alt="Um videoclipe em tela cheia com a letra por cima" />
@@ -24,6 +24,7 @@ O Furinar é um player de música gratuito. Ele toca as músicas do celular e as
 - **Segue a capa.** O fundo, os botões e o widget usam as cores do álbum que está tocando.
 - **Embaralha com um toque.** A biblioteca inteira, ou só as favoritas, um gênero ou uma década. O aleatório espalha os artistas e deixa para depois o que você ouviu há pouco.
 - **Maré, a barra de progresso.** As ondas sobem e descem com o volume da música: dá para ver o verso calmo e o refrão antes de chegar neles.
+- **Busca que perdoa.** "Bethoven" acha Beethoven, e a melhor música já vem com o botão de tocar.
 - **Letra sincronizada.** Do próprio arquivo, de arquivos `.lrc`, do servidor ou do [LRCLIB](https://lrclib.net). Toque numa linha para ir até ela.
 - **Uma biblioteca só.** A música que está no celular e no servidor aparece uma vez, e toca do celular.
 - **Funciona sem internet.** Baixe músicas, álbuns e playlists. O que você já ouviu também fica, até o limite que você escolher.

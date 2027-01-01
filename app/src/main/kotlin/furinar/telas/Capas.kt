@@ -2,6 +2,9 @@ package furinar.telas
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Rect
 import android.util.LruCache
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -38,6 +41,9 @@ import furinar.nucleo.Paleta
 import furinar.nucleo.corDominante
 import furinar.nucleo.paletaDa
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.sin
@@ -109,9 +115,12 @@ class Arte(
 /** Quanto da altura do reflexo aparece antes de sumir. */
 const val ALTURA_REFLEXO = .56f
 
+private const val TENTATIVAS = 4
+
 class Artes(private val contexto: Context) {
     // As capas grandes pesam: só a atual e as vizinhas
     private val prontas = LruCache<String, Arte>(3)
+    private val dosGrupos = LruCache<String, Arte>(3)
 
     suspend fun de(faixa: Faixa?): Arte {
         if (faixa == null) return Arte.padrao
@@ -123,6 +132,46 @@ class Artes(private val contexto: Context) {
                 // O desenho não fica guardado: a capa do servidor pode chegar quando a rede voltar
                 ?.also { if (capa != null) prontas.put(faixa.chave, it) }
         } ?: Arte.padrao
+    }
+
+    /** As capas lado a lado, em faixas, como uma só. Sem rede, a capa que falta pode estar noutra música do mesmo álbum, entre [todas]. */
+    suspend fun das(faixas: List<Faixa>, todas: List<Faixa>): Arte? {
+        if (faixas.isEmpty()) return null
+        val chave = faixas.joinToString("|") { CapaPequena(it).chave }
+        dosGrupos[chave]?.let { return it }
+        return withContext(Dispatchers.Default) {
+            val lado = contexto.resources.displayMetrics.run { minOf(widthPixels, heightPixels) }.coerceAtMost(1080)
+            // Cada uma aparece cortada: não precisa do tamanho todo
+            val cada = if (faixas.size == 1) lado else lado * 3 / 4
+            val capas = coroutineScope { faixas.map { async(Dispatchers.IO) { lerCapa(contexto, it.uri, cada, grande = true) ?: deOutra(it, todas, cada) } }.awaitAll() }
+            runCatching {
+                val desenhadas = capas.mapIndexed { i, c -> c ?: faixas[i].gota.imagem(cada) }
+                preparar(desenhadas.singleOrNull() ?: emFaixas(desenhadas, lado))
+            }.getOrNull()?.also { if (null !in capas) dosGrupos.put(chave, it) }
+        }
+    }
+
+    private fun deOutra(faixa: Faixa, todas: List<Faixa>, lado: Int): Bitmap? {
+        val chave = CapaPequena(faixa).chave
+        return todas.asSequence().filter { it.chave != faixa.chave && it.albumChave == faixa.albumChave && CapaPequena(it).chave == chave }
+            .take(TENTATIVAS).firstNotNullOfOrNull { lerCapa(contexto, it.uri, lado, grande = true) }
+    }
+
+    private fun emFaixas(capas: List<Bitmap>, lado: Int): Bitmap {
+        val saida = Bitmap.createBitmap(lado, lado, Bitmap.Config.ARGB_8888)
+        val tela = Canvas(saida)
+        val tinta = Paint(Paint.FILTER_BITMAP_FLAG)
+        capas.forEachIndexed { i, c ->
+            val onde = Rect(i * lado / capas.size, 0, (i + 1) * lado / capas.size, lado)
+            // O meio da capa, na proporção da faixa
+            val escala = minOf(c.width.toFloat() / onde.width(), c.height.toFloat() / onde.height())
+            val w = (onde.width() * escala).toInt().coerceAtLeast(1)
+            val h = (onde.height() * escala).toInt().coerceAtLeast(1)
+            val x = (c.width - w) / 2
+            val y = (c.height - h) / 2
+            tela.drawBitmap(c, Rect(x, y, x + w, y + h), onde, tinta)
+        }
+        return saida
     }
 
     private fun preparar(capa: Bitmap): Arte {

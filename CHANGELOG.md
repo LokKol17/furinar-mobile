@@ -4,6 +4,22 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/), e
 
 ## [Unreleased]
 
+## [0.7.4] - 2027-01-01
+
+### Adicionado
+
+- Buscar mostra, antes de você digitar, as últimas buscas e cartões de gêneros e décadas.
+- A busca acha mesmo com erro de digitação e diz qual nome usou.
+- As páginas de playlist, artista, gênero e década ganharam um palco com as capas delas refletidas na água, e o app pega a cor da página.
+
+### Alterado
+
+- Na busca, a música que mais combina vem em destaque, e as músicas vêm antes de artistas e álbuns.
+- Nas páginas de grupo, o botão principal é Embaralhar, com "Desfazer". Num álbum, continua sendo Tocar.
+- A página do artista começa pelas mais ouvidas, e os álbuns ficam no fim.
+- Com a letra ligada, uma música sem letra mostra a capa e um aviso curto, em vez de uma tela vazia. A letra volta na próxima que tiver.
+- Na Biblioteca, Playlists vem logo depois de Músicas, e Álbuns foi para perto do fim. Criar e importar playlist ficam no botão Nova.
+
 ## [0.7.3] - 2027-01-01
 
 ### Corrigido

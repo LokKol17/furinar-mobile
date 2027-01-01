@@ -131,7 +131,9 @@ private fun Raiz(nav: Navegador) {
         }
     }
 
-    Tema(arte.paleta) {
+    // A página de uma playlist ou de um artista tem as cores dela; o player, sempre as da música
+    val daPagina = nav.pilha.lastOrNull()?.let { nav.paletas[it] } ?: arte.paleta
+    Tema(daPagina) {
         val cores = LocalCores.current
         Box(Modifier.fillMaxSize().drawBehind { drawRect(cores.fundo) }) {
             BackHandler(nav.podeVoltar) { nav.voltar() }
@@ -159,8 +161,8 @@ private fun Raiz(nav: Navegador) {
             AnimatedVisibility(
                 nav.player && estado.faixa != null,
                 enter = slideInVertically(tween(320)) { it }, exit = slideOutVertically(tween(260)) { it },
-            ) { TelaPlayer(nav, arte) }
-            Folhas(nav)
+            ) { Tema(arte.paleta) { TelaPlayer(nav, arte) } }
+            Tema(if (nav.player) arte.paleta else daPagina) { Folhas(nav) }
             SnackbarHost(
                 nav.recados,
                 if (nav.player) Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 50.dp)

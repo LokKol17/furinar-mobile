@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,6 +35,7 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -53,6 +55,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalResources
@@ -78,7 +81,15 @@ import furinar.nucleo.inicial
 import furinar.servidor.Sincronia
 import kotlinx.coroutines.launch
 
-private val GUIAS = listOf(R.string.musicas, R.string.albuns, R.string.artistas, R.string.generos, R.string.playlists, R.string.videos)
+/** Na ordem em que aparecem: o que mais se usa primeiro. */
+private enum class Guia(val nome: Int, val temOrigem: Boolean = true) {
+    MUSICAS(R.string.musicas),
+    PLAYLISTS(R.string.playlists, temOrigem = false),
+    ARTISTAS(R.string.artistas),
+    GENEROS(R.string.generos),
+    ALBUNS(R.string.albuns),
+    VIDEOS(R.string.videos, temOrigem = false),
+}
 
 @Composable
 fun TelaBiblioteca(nav: Navegador) {
@@ -87,7 +98,7 @@ fun TelaBiblioteca(nav: Navegador) {
     val musicas by app.ordenadas.musicas.collectAsStateWithLifecycle()
     val videos by app.biblioteca.videos.collectAsStateWithLifecycle()
     val conta by app.servidor.conta.collectAsStateWithLifecycle()
-    val paginas = rememberPagerState { GUIAS.size }
+    val paginas = rememberPagerState { Guia.entries.size }
     val escopo = rememberCoroutineScope()
     val recursos = LocalResources.current
     Column(Modifier.fillMaxSize()) {
@@ -100,7 +111,7 @@ fun TelaBiblioteca(nav: Navegador) {
         if (todas?.isEmpty() == true && videos.isNullOrEmpty()) return@Column SemMusicas(nav)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(start = 10.dp)) {
-                GUIAS.forEachIndexed { i, nome ->
+                Guia.entries.forEachIndexed { i, guia ->
                     val ligada = paginas.currentPage == i
                     val aVista = remember { BringIntoViewRequester() }
                     LaunchedEffect(ligada) { if (ligada) aVista.bringIntoView() }
@@ -109,7 +120,7 @@ fun TelaBiblioteca(nav: Navegador) {
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                     ) {
                         Text(
-                            stringResource(nome), maxLines = 1,
+                            stringResource(guia.nome), maxLines = 1,
                             color = if (ligada) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                             fontWeight = if (ligada) FontWeight.SemiBold else FontWeight.Normal,
                         )
@@ -120,22 +131,23 @@ fun TelaBiblioteca(nav: Navegador) {
                     }
                 }
             }
-            if (conta != null && paginas.currentPage < 4) BotaoDeOrigem()
-            BotaoDeOrdem(paginas.currentPage)
+            val aberta = Guia.entries[paginas.currentPage]
+            if (conta != null && aberta.temOrigem) BotaoDeOrigem()
+            BotaoDeOrdem(aberta)
         }
         Puxar {
             HorizontalPager(paginas, Modifier.fillMaxSize()) { pagina ->
-                when (pagina) {
-                    0 -> musicas?.let {
+                when (Guia.entries[pagina]) {
+                    Guia.MUSICAS -> musicas?.let {
                         if (todas?.isEmpty() == true) Rolavel { SemMusicas(nav) }
                         else if (it.isEmpty()) Rolavel { Vazio(stringResource(R.string.nada_desta_origem), stringResource(R.string.nada_desta_origem_dica)) }
                         else ListaDeFaixas(nav, it, rotulo = rotuloDasMusicas())
                     }
-                    1 -> GradeDeAlbuns(nav)
-                    2 -> ListaDeArtistas(nav)
-                    3 -> ListaDeGeneros(nav)
-                    4 -> ListaDePlaylists(nav)
-                    else -> ListaDeVideos(nav)
+                    Guia.PLAYLISTS -> ListaDePlaylists(nav)
+                    Guia.ARTISTAS -> ListaDeArtistas(nav)
+                    Guia.GENEROS -> ListaDeGeneros(nav)
+                    Guia.ALBUNS -> GradeDeAlbuns(nav)
+                    Guia.VIDEOS -> ListaDeVideos(nav)
                 }
             }
         }
@@ -181,18 +193,18 @@ private fun BotaoDeOrigem() {
 }
 
 @Composable
-private fun BotaoDeOrdem(pagina: Int) {
+private fun BotaoDeOrdem(guia: Guia) {
     val p = lembrarApp().preferencias
-    val (preferencia, opcoes) = when (pagina) {
-        0 -> p.ordemMusicas to listOf(
+    val (preferencia, opcoes) = when (guia) {
+        Guia.MUSICAS -> p.ordemMusicas to listOf(
             OrdemMusicas.TITULO to R.string.ordem_titulo, OrdemMusicas.ARTISTA to R.string.ordem_artista,
             OrdemMusicas.ALBUM to R.string.ordem_album, OrdemMusicas.RECENTES to R.string.ordem_recentes,
         )
-        1 -> p.ordemAlbuns to listOf(
+        Guia.ALBUNS -> p.ordemAlbuns to listOf(
             OrdemAlbuns.NOME to R.string.ordem_nome, OrdemAlbuns.ARTISTA to R.string.ordem_artista,
             OrdemAlbuns.ANO to R.string.ordem_ano, OrdemAlbuns.RECENTES to R.string.ordem_recentes,
         )
-        2 -> p.ordemArtistas to listOf(OrdemArtistas.NOME to R.string.ordem_nome, OrdemArtistas.MUSICAS to R.string.ordem_musicas)
+        Guia.ARTISTAS -> p.ordemArtistas to listOf(OrdemArtistas.NOME to R.string.ordem_nome, OrdemArtistas.MUSICAS to R.string.ordem_musicas)
         else -> return
     }
     MenuDeEscolha(Icones.ordem, stringResource(R.string.ordenar), preferencia, ligado = false, opcoes.map { it.first.name to it.second })
@@ -329,12 +341,13 @@ fun LinhaDeArtista(artista: Artista, aoTocar: () -> Unit) =
     LinhaComCapa(artista.faixas.first(), artista.nome, pluralStringResource(R.plurals.n_musicas, artista.faixas.size, artista.faixas.size), true, aoTocar = aoTocar)
 
 @Composable
-fun LinhaComCapa(faixa: Faixa?, titulo: String, detalhe: String, redonda: Boolean = false, aoMenu: (() -> Unit)? = null, aoTocar: () -> Unit) {
+fun LinhaComCapa(faixa: Faixa?, titulo: String, detalhe: String, redonda: Boolean = false, capas: List<Faixa> = emptyList(), aoMenu: (() -> Unit)? = null, aoTocar: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = aoTocar).heightIn(min = 70.dp).padding(start = 20.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Miniatura(faixa, Modifier.size(54.dp), if (redonda) 27.dp else 7.dp)
+        if (capas.size > 1) Row(Modifier.size(54.dp).clip(RoundedCornerShape(7.dp))) { capas.forEach { Miniatura(it, Modifier.weight(1f).fillMaxHeight(), 0.dp) } }
+        else Miniatura(faixa, Modifier.size(54.dp), if (redonda) 27.dp else 7.dp)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(titulo, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -342,6 +355,26 @@ fun LinhaComCapa(faixa: Faixa?, titulo: String, detalhe: String, redonda: Boolea
         }
         if (aoMenu != null) {
             Botao(Icones.mais, stringResource(R.string.mais_opcoes_de, titulo), cor = MaterialTheme.colorScheme.onSurfaceVariant, tamanho = 20.dp, aoTocar = aoMenu)
+        }
+    }
+}
+
+@Composable
+private fun Nova(aoCriar: () -> Unit, aoImportar: () -> Unit) {
+    var aberto by remember { mutableStateOf(false) }
+    Box {
+        BotaoCheio(stringResource(R.string.nova), Icones.adicionar, forte = false) { aberto = true }
+        DropdownMenu(aberto, { aberto = false }) {
+            DropdownMenuItem({ Text(stringResource(R.string.nova_playlist)) }, { aberto = false; aoCriar() }, leadingIcon = { Icon(Icones.adicionar, null, Modifier.size(22.dp)) })
+            DropdownMenuItem(
+                {
+                    Column(Modifier.padding(vertical = 8.dp)) {
+                        Text(stringResource(R.string.importar_playlist))
+                        Text(stringResource(R.string.importar_playlist_texto), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                    }
+                },
+                { aberto = false; aoImportar() }, leadingIcon = { Icon(Icones.pasta, null, Modifier.size(22.dp)) },
+            )
         }
     }
 }
@@ -367,9 +400,12 @@ private fun ListaDePlaylists(nav: Navegador) {
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
         item(key = "nova") {
-            LinhaDeMenu(Icones.adicionar, stringResource(R.string.nova_playlist), cor = MaterialTheme.colorScheme.primary) { nav.folha = Folha.NovaPlaylist(emptyList()) }
-            LinhaDeMenu(Icones.pasta, stringResource(R.string.importar_playlist), detalhe = stringResource(R.string.importar_playlist_texto)) {
-                runCatching { escolher.launch(arrayOf("*/*")) }
+            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (playlists.isEmpty()) "" else pluralStringResource(R.plurals.n_playlists, playlists.size, playlists.size),
+                    Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp,
+                )
+                Nova(aoCriar = { nav.folha = Folha.NovaPlaylist(emptyList()) }, aoImportar = { runCatching { escolher.launch(arrayOf("*/*")) } })
             }
         }
         if (playlists.isEmpty()) item { Vazio(stringResource(R.string.sem_playlists), stringResource(R.string.sem_playlists_dica)) }
@@ -378,6 +414,7 @@ private fun ListaDePlaylists(nav: Navegador) {
             LinhaComCapa(
                 faixas.firstOrNull(), p.nome,
                 pluralStringResource(R.plurals.n_musicas, faixas.size, faixas.size) + if (p.doServidor) ", " + stringResource(R.string.no_servidor) else "",
+                capas = remember(faixas) { capasDe(faixas, 3) },
                 aoMenu = { nav.folha = Folha.DoGrupo(p.nome, faixas, p) },
             ) { nav.abrir(Destino.DaPlaylist(p.id)) }
         }

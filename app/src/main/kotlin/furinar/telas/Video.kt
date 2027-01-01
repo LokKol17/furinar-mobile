@@ -139,7 +139,7 @@ fun VideoNoPalco(nav: Navegador, estado: Estado, arte: Arte, comLetra: Boolean) 
                 Imagem(estado, arte, Modifier.fillMaxSize().background(Color.Black.copy(alpha = .35f)))
                 Botao(Icones.telaCheia, stringResource(R.string.tela_cheia), Modifier.align(Alignment.BottomEnd).padding(6.dp), cor = Color.White) { nav.telaCheia = true }
             }
-            if (comLetra) Box(Modifier.weight(1f).fillMaxWidth()) { LetraNoPalco(nav, estado, emVideo = true) }
+            if (comLetra) Box(Modifier.weight(1f).fillMaxWidth()) { LetraNoPalco(lembrarLetra(estado), estado.tocando) }
             else Spacer(Modifier.height(ALTURA_MARE))
         }
     }

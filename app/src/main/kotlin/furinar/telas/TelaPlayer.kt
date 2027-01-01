@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -69,9 +70,11 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import furinar.R
 import furinar.biblioteca.Faixa
+import furinar.letras.Resposta
 import furinar.nucleo.formatarTempo
 import furinar.som.Estado
 import furinar.som.Repetir
+import kotlinx.coroutines.delay
 import kotlin.math.abs
 
 /** Palco em cima (capa ou letra), água embaixo (controles), e a Maré entre os dois. */
@@ -139,7 +142,17 @@ private fun Palco(nav: Navegador, arte: Arte, estado: Estado, modifier: Modifier
     val lado = lembrarPuxao()
     val video = estado.faixa?.video == true
     val letraNoVideo by app.preferencias.letraNoVideo.fluxo.collectAsStateWithLifecycle()
-    val verLetra = if (video) letraNoVideo else nav.verLetra
+    var tentativa by remember { mutableIntStateOf(0) }
+    var toqueNaCapa by remember { mutableIntStateOf(0) }
+    val querLetra = !video && nav.verLetra
+    val resposta = if (querLetra) lembrarLetra(estado, tentativa) else null
+    // Uma música sem letra fica com a capa; a letra volta sozinha na próxima que tiver
+    var temLetra by remember { mutableStateOf(false) }
+    LaunchedEffect(resposta, querLetra) {
+        if (querLetra && resposta == null) delay(ESPERA_DA_LETRA_MS)
+        temLetra = querLetra && resposta is Resposta.Achou
+    }
+    val verLetra = if (video) letraNoVideo else querLetra && temLetra
 
     Box(
         modifier
@@ -151,18 +164,23 @@ private fun Palco(nav: Navegador, arte: Arte, estado: Estado, modifier: Modifier
         }
         if (video) {
             VideoNoPalco(nav, estado, arte, verLetra)
-        } else if (verLetra) {
-            Box(Modifier.fillMaxSize().statusBarsPadding().padding(top = 50.dp)) { LetraNoPalco(nav, estado) }
-        } else {
-            Crossfade(arte, Modifier.fillMaxSize(), tween(450), label = "capa") { a ->
+        } else Crossfade(verLetra, Modifier.fillMaxSize(), tween(TROCA_MS), label = "letra") { letra ->
+            if (letra) Box(Modifier.fillMaxSize().statusBarsPadding().padding(top = 50.dp)) { LetraNoPalco(resposta, estado.tocando) { nav.verLetra = false } }
+            else Crossfade(arte, Modifier.fillMaxSize(), tween(450), label = "capa") { a ->
                 Capa(
                     a, solto,
                     Modifier
                         .fillMaxSize()
                         .segueODedo(lado)
-                        .clickable(remember { MutableInteractionSource() }, null, onClickLabel = stringResource(R.string.mostrar_letra)) { nav.verLetra = true },
+                        .clickable(remember { MutableInteractionSource() }, null, onClickLabel = stringResource(R.string.mostrar_letra)) {
+                            nav.verLetra = true
+                            toqueNaCapa++
+                        },
                 )
             }
+        }
+        if (querLetra && !verLetra && resposta !is Resposta.Achou) key(estado.faixa?.chave) {
+            RecadoDaLetra(resposta, toqueNaCapa, { tentativa++ }, Modifier.align(Alignment.BottomCenter).padding(start = 20.dp, end = 20.dp, bottom = if (solto) 32.dp else ALTURA_MARE + 14.dp))
         }
         Row(
             Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp).height(50.dp),

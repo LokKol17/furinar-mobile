@@ -6,10 +6,12 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import furinar.biblioteca.Faixa
 import furinar.biblioteca.Playlist
+import furinar.nucleo.Paleta
 
 enum class Aba { INICIO, BIBLIOTECA, BUSCAR }
 
@@ -71,6 +73,9 @@ class Navegador {
     var palcoNaTela by mutableStateOf(true)
     /** A música que o Início mostra para quem ainda não ouviu nada. */
     var sorteada by mutableStateOf<Faixa?>(null)
+
+    /** As cores das páginas já abertas, tiradas das capas delas. Com a página à vista, o app as usa. */
+    val paletas = mutableStateMapOf<Destino, Paleta>()
 
     val podeVoltar get() = player || pilha.isNotEmpty() || aba != Aba.INICIO
 

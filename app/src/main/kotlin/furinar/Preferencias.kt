@@ -66,6 +66,9 @@ class Preferencias(contexto: Context) {
     /** A que o usuário mandou parar de mostrar no início. */
     val versaoDispensada = texto("versao_dispensada", "")
 
+    /** As últimas buscas, uma por linha, da mais nova para a mais antiga. Só neste celular. */
+    val buscas = texto("buscas", "")
+
     val aleatorio = logica("aleatorio", false)
     val repetir = texto("repetir", "")
     val pediuPermissao = logica("pediu_permissao", false)

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import furinar.biblioteca.Biblioteca
 import furinar.biblioteca.Escuta
 import furinar.biblioteca.Faixa
+import furinar.biblioteca.agruparArtistas
 import furinar.biblioteca.agruparDecadas
 import furinar.biblioteca.agruparGeneros
 import furinar.biblioteca.chaveDoServidor
@@ -30,7 +31,19 @@ private const val MINIMO = 3
 /** Um gênero que é quase a biblioteca inteira é o mesmo que embaralhar tudo. */
 private const val QUASE_TUDO = .8
 
-/** Um cartão de "Embaralhar só…". */
+/** Os cartões de Explorar, na Busca; com poucos gêneros e décadas, os artistas completam. */
+private const val EXPLORAR = 16
+private const val POUCOS = 8
+
+/** Até [quantas] músicas de álbuns diferentes, para mostrar as capas delas. Pelo nome: o mesmo álbum pode estar no celular e no servidor. */
+fun capasDe(faixas: List<Faixa>, quantas: Int): List<Faixa> =
+    faixas.asSequence().distinctBy { it.album?.lowercase() ?: it.chave }.take(quantas).toList()
+
+/** As mesmas num cartão e na página que ele abre; mudam a cada dia. */
+fun capasDoDia(destino: Destino, faixas: List<Faixa>, quantas: Int, dia: Long = System.currentTimeMillis() / DIA_MS): List<Faixa> =
+    capasDe(faixas.sortedBy { sorteDoDia("$destino ${it.chave}", dia) }, quantas)
+
+/** Um cartão de "Embaralhar só…" ou de Explorar. */
 @Immutable
 class Mistura(
     val destino: Destino,
@@ -48,6 +61,8 @@ class Hoje(
     val novas: List<Faixa> = emptyList(),
     val esquecidas: List<Faixa> = emptyList(),
     val misturas: List<Mistura> = emptyList(),
+    /** Gêneros e décadas, para a Busca antes de digitar. */
+    val explorar: List<Mistura> = emptyList(),
 )
 
 /** Monta o Início fora da tela, para ele já estar pronto quando ela aparece. */
@@ -76,8 +91,7 @@ class Vitrine(biblioteca: Biblioteca, armazem: Armazem, escopo: CoroutineScope) 
 
         fun mistura(destino: Destino, faixas: List<Faixa>, nome: String? = null): Mistura? {
             if (faixas.size < MINIMO) return null
-            val capas = faixas.sortedBy { sorteDoDia("$destino ${it.chave}", dia) }.distinctBy { if (it.album != null) it.albumChave else it.chave }.take(3)
-            return Mistura(destino, nome, faixas, capas)
+            return Mistura(destino, nome, faixas, capasDoDia(destino, faixas, 3, dia))
         }
         val cabe = p.faixas.size * QUASE_TUDO
         val generos = p.generos.asSequence().filter { it.faixas.size <= cabe }.take(4).mapNotNull { mistura(Destino.DoGenero(it.chave), it.faixas, it.nome) }.toList()
@@ -91,7 +105,27 @@ class Vitrine(biblioteca: Biblioteca, armazem: Armazem, escopo: CoroutineScope) 
             mistura(Destino.Novas, novas).takeIf { novas.size <= cabe },
             mistura(Destino.Baixadas, baixadas.mapNotNull { p.porChave[chaveDoServidor(it)] }),
         )
+        return Hoje(novas, esquecidas, colorir(misturas), colorir(explorar(p, ::mistura)))
+    }
+
+    /** Duas de gênero para cada década, das maiores para as menores. */
+    private fun explorar(p: Porte, mistura: (Destino, List<Faixa>, String?) -> Mistura?): List<Mistura> {
+        val generos = p.generos.take(EXPLORAR).mapNotNull { mistura(Destino.DoGenero(it.chave), it.faixas, it.nome) }.iterator()
+        val decadas = p.decadas.entries.sortedByDescending { it.value.size }.mapNotNull { mistura(Destino.DaDecada(it.key), it.value, null) }.iterator()
+        val lista = ArrayList<Mistura>()
+        while (lista.size < EXPLORAR && (generos.hasNext() || decadas.hasNext())) {
+            repeat(2) { if (generos.hasNext()) lista += generos.next() }
+            if (decadas.hasNext()) lista += decadas.next()
+        }
+        if (lista.size < POUCOS) {
+            lista += agruparArtistas(p.faixas).sortedByDescending { it.faixas.size }.take(POUCOS - lista.size)
+                .mapNotNull { mistura(Destino.DoArtista(it.nome), it.faixas, it.nome) }
+        }
+        return lista
+    }
+
+    private fun colorir(misturas: List<Mistura>): List<Mistura> {
         val cores = coresLadoALado(misturas.map { it.destino.toString() })
-        return Hoje(novas, esquecidas, misturas.mapIndexed { i, m -> if (m.destino == Destino.Favoritas) m else Mistura(m.destino, m.nome, m.faixas, m.capas, cores[i]) })
+        return misturas.mapIndexed { i, m -> if (m.destino == Destino.Favoritas) m else Mistura(m.destino, m.nome, m.faixas, m.capas, cores[i]) }
     }
 }

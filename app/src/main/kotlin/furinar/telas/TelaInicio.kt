@@ -57,6 +57,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -157,7 +158,7 @@ fun TelaInicio(nav: Navegador, arte: Arte) {
             }
             fun LazyListScope.amostra(titulo: Int, destino: Destino, musicas: List<Faixa>) {
                 if (musicas.isEmpty()) return
-                item(key = "$destino") { Cabeca(stringResource(titulo), if (musicas.size > AMOSTRA) ({ nav.abrir(destino) }) else null) }
+                item(key = "$destino") { Cabeca(stringResource(titulo), aoVerTodas = if (musicas.size > AMOSTRA) ({ nav.abrir(destino) }) else null) }
                 itemsIndexed(musicas.take(AMOSTRA), key = { _, f -> "$destino ${f.chave}" }, contentType = { _, _ -> 1 }) { i, f ->
                     LinhaDeFaixa(
                         f, atual = f.chave == estado.faixa?.chave, favorita = f.chave in favoritas, guardadas = guardadas,
@@ -256,19 +257,24 @@ private fun PalcoDoInicio(nav: Navegador, arte: Arte, estado: Estado, alturaDaCa
 }
 
 @Composable
-private fun EmbaralharTudo(quantas: Int, modifier: Modifier, aoTocar: () -> Unit) {
+private fun EmbaralharTudo(quantas: Int, modifier: Modifier, aoTocar: () -> Unit) =
+    BotaoGrande(Icones.aleatorio, stringResource(R.string.embaralhar_a_biblioteca), modifier, pluralStringResource(R.plurals.n_musicas, quantas, quantas), aoTocar)
+
+/** O que mais se faz na tela. */
+@Composable
+fun BotaoGrande(icone: ImageVector, texto: String, modifier: Modifier = Modifier, detalhe: String? = null, aoTocar: () -> Unit) {
     val cores = LocalCores.current
     Row(
         modifier.clip(CircleShape).drawBehind { drawRect(cores.acento) }.clickable(role = Role.Button, onClick = aoTocar)
             .heightIn(min = 58.dp).padding(horizontal = 22.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icones.aleatorio, null, Modifier.size(24.dp), tint = cores.sobreAcento)
+        Icon(icone, null, Modifier.size(24.dp), tint = cores.sobreAcento)
         Text(
-            stringResource(R.string.embaralhar_a_biblioteca), Modifier.weight(1f).padding(horizontal = 13.dp),
+            texto, Modifier.weight(1f).padding(horizontal = 13.dp),
             color = cores.sobreAcento, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
         )
-        Text(pluralStringResource(R.plurals.n_musicas, quantas, quantas), color = cores.sobreAcento.copy(alpha = .75f), fontSize = 13.5.sp)
+        if (detalhe != null) Text(detalhe, color = cores.sobreAcento.copy(alpha = .75f), fontSize = 13.5.sp)
     }
 }
 
@@ -286,19 +292,19 @@ private fun QuemEOnde(faixa: Faixa, posicao: MutableLongState, parada: Boolean) 
 // ---- as prateleiras ----
 
 @Composable
-private fun Cabeca(titulo: String, aoVerTodas: (() -> Unit)? = null) {
+fun Cabeca(titulo: String, acao: String = stringResource(R.string.ver_todas), aoVerTodas: (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 20.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(titulo, Modifier.weight(1f).semantics { heading() }, style = TituloSecao)
         if (aoVerTodas != null) {
             Box(Modifier.clip(CantoCartao).clickable(role = Role.Button, onClick = aoVerTodas).heightIn(min = 48.dp).padding(horizontal = 12.dp), Alignment.Center) {
-                Text(stringResource(R.string.ver_todas), color = MaterialTheme.colorScheme.primary, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
+                Text(acao, color = MaterialTheme.colorScheme.primary, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
             }
         }
     }
 }
 
 @Composable
-private fun nomeDa(m: Mistura): String = when (val d = m.destino) {
+fun nomeDa(m: Mistura): String = when (val d = m.destino) {
     Destino.Favoritas -> stringResource(R.string.favoritas)
     Destino.MaisTocadas -> stringResource(R.string.mais_tocadas)
     Destino.Esquecidas -> stringResource(R.string.esquecidas)
@@ -306,6 +312,23 @@ private fun nomeDa(m: Mistura): String = when (val d = m.destino) {
     Destino.Baixadas -> stringResource(R.string.baixadas)
     is Destino.DaDecada -> nomeDaDecada(d.ano)
     else -> m.nome.orEmpty()
+}
+
+/** Uma onda de enfeite, que não anda: [fase] muda o desenho dela. */
+fun ondaParada(largura: Float, crista: Float, fase: Int, topo: Float = 0f) = Path().apply {
+    for (x in 0..60) {
+        val u = x / 60f
+        val y = topo + crista * (1 - (.5f + .4f * sin(u * 7 + fase) + .1f * sin(u * 19)))
+        if (x == 0) moveTo(0f, y) else lineTo(largura * u, y)
+    }
+}
+
+/** Da onda para baixo. */
+fun Path.ateOFundo(area: Size) = Path().also {
+    it.addPath(this)
+    it.lineTo(area.width, area.height)
+    it.lineTo(0f, area.height)
+    it.close()
 }
 
 /** Três capas e a água na cor do nome. Tocar embaralha; segurar abre a lista. */
@@ -324,21 +347,8 @@ private fun CartaoDeMistura(m: Mistura, nome: String, aoAbrir: () -> Unit, aoEmb
         Row(
             Modifier.padding(top = 104.dp).fillMaxWidth()
                 .drawWithCache {
-                    val crista = 16.dp.toPx()
-                    val fase = nome.length
-                    val onda = Path().apply {
-                        for (x in 0..60) {
-                            val u = x / 60f
-                            val y = crista * (1 - (.5f + .4f * sin(u * 7 + fase) + .1f * sin(u * 19)))
-                            if (x == 0) moveTo(0f, y) else lineTo(size.width * u, y)
-                        }
-                    }
-                    val corpo = Path().apply {
-                        addPath(onda)
-                        lineTo(size.width, size.height)
-                        lineTo(0f, size.height)
-                        close()
-                    }
+                    val onda = ondaParada(size.width, 16.dp.toPx(), nome.length)
+                    val corpo = onda.ateOFundo(size)
                     val risco = Stroke(2.dp.toPx())
                     onDrawBehind {
                         drawPath(corpo, Color(paleta.alto))

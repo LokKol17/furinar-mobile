@@ -1,9 +1,12 @@
 package furinar.telas
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.DragInteraction
@@ -12,11 +15,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -34,6 +42,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -48,6 +58,10 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -75,6 +89,9 @@ val EstiloLetra = TextStyle(
 )
 private const val PAUSA_AO_ROLAR_MS = 4_000L
 internal const val TROCA_MS = 320
+/** Quanto a tela espera a letra antes de mudar: a que está guardada chega bem antes. */
+const val ESPERA_DA_LETRA_MS = 700L
+private const val RECADO_MS = 4_000L
 /** Tamanho das linhas que não estão sendo cantadas, perto da que está. */
 private const val MENOR = .93f
 /** Da mola que leva a letra de uma linha à outra: perto de meio segundo. */
@@ -119,33 +136,17 @@ fun lembrarTempo(linhas: List<Linha>, tocando: Boolean): MutableDoubleState {
     return tempo
 }
 
-/** Com [emVideo], a letra divide o palco com o vídeo: menor, e tocar nela não a troca pela capa. */
+/** Sem [aoVoltar], a letra divide o palco com o vídeo: menor, e tocar nela não a troca pela capa. */
 @Composable
-fun LetraNoPalco(nav: Navegador, estado: Estado, emVideo: Boolean = false) {
-    val faixa = estado.faixa ?: return
-    val preferencias = lembrarApp().preferencias
-    val daInternet by preferencias.letrasDaInternet.fluxo.collectAsStateWithLifecycle()
-    val pastaDeLetras by preferencias.pastaDeLetras.fluxo.collectAsStateWithLifecycle()
-    val escolherLrc = lembrarEscolhaDeLrc()
-    var tentativa by remember { mutableIntStateOf(0) }
-    val resposta = lembrarLetra(estado, tentativa)
-    val voltar = if (emVideo) Modifier else Modifier.clickable(
-        remember { MutableInteractionSource() }, null, onClickLabel = stringResource(R.string.mostrar_capa),
-    ) { nav.verLetra = false }
-
-    if (emVideo && (resposta == Resposta.NaoTem || resposta == Resposta.SemRede)) {
-        Box(Modifier.fillMaxSize().padding(horizontal = 28.dp), Alignment.Center) {
-            Text(
-                stringResource(if (resposta == Resposta.NaoTem) R.string.sem_letra else R.string.letra_sem_rede),
-                color = LocalCores.current.suave, textAlign = TextAlign.Center,
-            )
-        }
-        return
-    }
-    when (val r = resposta) {
+fun LetraNoPalco(resposta: Resposta?, tocando: Boolean, aoVoltar: (() -> Unit)? = null) {
+    val emVideo = aoVoltar == null
+    val voltar = if (aoVoltar == null) Modifier else Modifier.clickable(
+        remember { MutableInteractionSource() }, null, onClickLabel = stringResource(R.string.mostrar_capa), onClick = aoVoltar,
+    )
+    when (resposta) {
         null -> Box(Modifier.fillMaxSize().then(voltar))
-        is Resposta.Achou -> when (val letra = r.letra) {
-            is Letra.Sincronizada -> Sincronizada(letra.linhas, estado.tocando, emVideo, voltar)
+        is Resposta.Achou -> when (val letra = resposta.letra) {
+            is Letra.Sincronizada -> Sincronizada(letra.linhas, tocando, emVideo, voltar)
             is Letra.Livre -> Column(
                 Modifier.fillMaxSize().then(voltar).sumindoNasPontas().verticalScroll(rememberScrollState())
                     .padding(start = 24.dp, end = 24.dp, top = if (emVideo) 18.dp else 40.dp, bottom = 90.dp),
@@ -153,21 +154,59 @@ fun LetraNoPalco(nav: Navegador, estado: Estado, emVideo: Boolean = false) {
                 letra.linhas.forEach { Text(it, style = EstiloLetra.copy(fontSize = 22.sp, lineHeight = 30.sp)) }
             }
         }
-        Resposta.NaoTem -> Box(Modifier.fillMaxSize().then(voltar), Alignment.Center) {
-            Vazio(
-                stringResource(R.string.sem_letra),
-                stringResource(if (daInternet) R.string.sem_letra_dica else R.string.sem_letra_desligada),
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (!daInternet) BotaoCheio(stringResource(R.string.letras_internet), forte = false) { preferencias.letrasDaInternet.valor = true }
-                    if (pastaDeLetras.isEmpty() && faixa.noCelular) BotaoCheio(stringResource(R.string.usar_lrc), forte = false, aoTocar = escolherLrc)
-                }
-            }
+        // No player, a capa fica no lugar e o RecadoDaLetra explica
+        Resposta.NaoTem, Resposta.SemRede -> if (emVideo) Box(Modifier.fillMaxSize().padding(horizontal = 28.dp), Alignment.Center) {
+            Text(
+                stringResource(if (resposta == Resposta.NaoTem) R.string.sem_letra else R.string.letra_sem_rede),
+                color = LocalCores.current.suave, textAlign = TextAlign.Center,
+            )
         }
-        Resposta.SemRede -> Box(Modifier.fillMaxSize().then(voltar), Alignment.Center) {
-            Vazio(stringResource(R.string.letra_sem_rede), stringResource(R.string.letra_sem_rede_dica)) {
-                BotaoCheio(stringResource(R.string.tentar_de_novo), forte = false) { tentativa++ }
-            }
+    }
+}
+
+/**
+ * Por que a capa está ali com a letra ligada. Some sozinho quando não há o que
+ * fazer; cada novo [toque] na capa o traz de volta.
+ */
+@Composable
+fun RecadoDaLetra(resposta: Resposta?, toque: Int, aoTentar: () -> Unit, modifier: Modifier = Modifier) {
+    val cores = LocalCores.current
+    val preferencia = lembrarApp().preferencias.letrasDaInternet
+    val daInternet by preferencia.fluxo.collectAsStateWithLifecycle()
+    val acao: Pair<Int, () -> Unit>? = when {
+        resposta == Resposta.SemRede -> R.string.tentar_de_novo to aoTentar
+        resposta == Resposta.NaoTem && !daInternet -> R.string.buscar_na_internet to { preferencia.valor = true }
+        else -> null
+    }
+    var aVista by remember { mutableStateOf(false) }
+    LaunchedEffect(resposta, toque, acao == null) {
+        // Com a resposta logo ali, "procurando" só piscaria
+        if (resposta == null) delay(ESPERA_DA_LETRA_MS)
+        aVista = true
+        if (resposta != null && acao == null) {
+            delay(RECADO_MS)
+            aVista = false
+        }
+    }
+    AnimatedVisibility(aVista, modifier, enter = fadeIn(tween(TROCA_MS)), exit = fadeOut(tween(TROCA_MS))) {
+        Row(
+            Modifier.clip(CircleShape).drawBehind { drawRect(cores.fundo.copy(alpha = .8f)) }
+                .then(if (acao != null) Modifier.clickable(role = Role.Button, onClick = acao.second) else Modifier)
+                .heightIn(min = if (acao != null) 48.dp else 40.dp).padding(horizontal = 18.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icones.letra, null, Modifier.size(17.dp), tint = cores.suave)
+            Text(
+                stringResource(
+                    when (resposta) {
+                        null -> R.string.procurando_letra
+                        Resposta.SemRede -> R.string.letra_sem_rede
+                        else -> R.string.sem_letra
+                    },
+                ),
+                Modifier.weight(1f, fill = false).padding(start = 10.dp).semantics { liveRegion = LiveRegionMode.Polite }, fontSize = 14.sp,
+            )
+            if (acao != null) Text(stringResource(acao.first), Modifier.padding(start = 12.dp), color = cores.acento, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }

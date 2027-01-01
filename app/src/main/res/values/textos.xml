@@ -55,10 +55,9 @@
     <string name="dormir">Sleep</string>
     <string name="saida">Output</string>
     <string name="sem_letra">No lyrics for this song</string>
-    <string name="sem_letra_dica">They weren’t found in the file or on LRCLIB.</string>
-    <string name="sem_letra_desligada">They weren’t found in the file, and online lyrics are off.</string>
+    <string name="procurando_letra">Looking for the lyrics…</string>
+    <string name="buscar_na_internet">Search online</string>
     <string name="letra_sem_rede">Couldn’t look up the lyrics</string>
-    <string name="letra_sem_rede_dica">Check your connection and try again.</string>
     <string name="tentar_de_novo">Try again</string>
     <string name="tirar_da_fila">Remove %1$s from the queue</string>
     <string name="dormir_falta">Stops in %1$d min</string>
@@ -256,6 +255,13 @@
     <string name="dispensar">Dismiss</string>
     <string name="avisar_versao">Tell me about new versions</string>
     <string name="avisar_versao_texto">Asks GitHub once a day. Nothing about you or your music is sent.</string>
+    <string name="mais_ouvidas">Most played</string>
+    <string name="ultimas_buscas">Recent searches</string>
+    <string name="tirar_busca">Remove “%1$s” from recent searches</string>
+    <string name="explorar">Browse</string>
+    <string name="resultados_para">Results for</string>
+    <string name="ver_as_musicas">See all %1$d songs</string>
+    <string name="nova">New</string>
     <string name="para_redescobrir">Rediscover</string>
     <string name="subir_na_fila">Move up</string>
     <string name="descer_na_fila">Move down</string>
@@ -282,5 +288,9 @@
     <plurals name="n_musicas">
         <item quantity="one">%,d song</item>
         <item quantity="other">%,d songs</item>
+    </plurals>
+    <plurals name="n_playlists">
+        <item quantity="one">%d playlist</item>
+        <item quantity="other">%d playlists</item>
     </plurals>
 </resources>

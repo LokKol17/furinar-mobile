@@ -53,11 +53,10 @@
     <string name="fila">Fila</string>
     <string name="dormir">Dormir</string>
     <string name="saida">Saída</string>
-    <string name="sem_letra">Esta música está sem letra</string>
-    <string name="sem_letra_dica">Não está no arquivo nem no LRCLIB.</string>
-    <string name="sem_letra_desligada">Não está no arquivo, e a busca na internet está desligada.</string>
+    <string name="sem_letra">Sem letra para esta música</string>
+    <string name="procurando_letra">Procurando a letra…</string>
+    <string name="buscar_na_internet">Buscar na internet</string>
     <string name="letra_sem_rede">Não deu para buscar a letra</string>
-    <string name="letra_sem_rede_dica">Confira a internet e tente de novo.</string>
     <string name="tentar_de_novo">Tentar de novo</string>
     <string name="tirar_da_fila">Tirar %1$s da fila</string>
     <string name="dormir_falta">Para em %1$d min</string>
@@ -255,6 +254,13 @@
     <string name="dispensar">Dispensar</string>
     <string name="avisar_versao">Avisar quando sair uma versão nova</string>
     <string name="avisar_versao_texto">Pergunta ao GitHub uma vez por dia. Nada sobre você nem sobre as suas músicas é enviado.</string>
+    <string name="mais_ouvidas">Mais ouvidas</string>
+    <string name="ultimas_buscas">Últimas buscas</string>
+    <string name="tirar_busca">Tirar “%1$s” das últimas buscas</string>
+    <string name="explorar">Explorar</string>
+    <string name="resultados_para">Resultados para</string>
+    <string name="ver_as_musicas">Ver as %1$d músicas</string>
+    <string name="nova">Nova</string>
     <string name="para_redescobrir">Para redescobrir</string>
     <string name="subir_na_fila">Subir na fila</string>
     <string name="descer_na_fila">Descer na fila</string>
@@ -282,5 +288,10 @@
         <item quantity="one">%,d música</item>
         <item quantity="many">%,d músicas</item>
         <item quantity="other">%,d músicas</item>
+    </plurals>
+    <plurals name="n_playlists">
+        <item quantity="one">%d playlist</item>
+        <item quantity="many">%d playlists</item>
+        <item quantity="other">%d playlists</item>
     </plurals>
 </resources>
