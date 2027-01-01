@@ -161,18 +161,18 @@ class Banco(contexto: Context) : SQLiteOpenHelper(contexto, "furinar.db", null, 
         }
     }
 
-    /** `null` = ainda não medida; vazia = medida, mas sem desenho. */
+    /** `null` = ainda não medida. */
     fun mare(faixa: Faixa): FloatArray? =
         ler("SELECT pontos FROM mares WHERE caminho = ? AND modificada = ?", faixa.chave, "${faixa.versao}") { c ->
             val b = c.getBlob(0) ?: ByteArray(0)
             FloatArray(b.size) { (b[it].toInt() and 255) / 255f }
         }.firstOrNull()
 
-    fun guardarMare(faixa: Faixa, pontos: FloatArray?) {
+    fun guardarMare(faixa: Faixa, pontos: FloatArray) {
         writableDatabase.insertWithOnConflict("mares", null, ContentValues().apply {
             put("caminho", faixa.chave)
             put("modificada", faixa.versao)
-            put("pontos", pontos?.let { p -> ByteArray(p.size) { (p[it] * 255).toInt().toByte() } } ?: ByteArray(0))
+            put("pontos", ByteArray(pontos.size) { (pontos[it] * 255).toInt().toByte() })
         }, SQLiteDatabase.CONFLICT_REPLACE)
     }
 

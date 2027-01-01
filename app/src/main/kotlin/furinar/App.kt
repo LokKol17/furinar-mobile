@@ -38,7 +38,10 @@ class App : Application(), SingletonImageLoader.Factory {
     val armazem: Armazem by lazy { Armazem(this, bancoServidor, preferencias, rede, escopo, servidor::cliente) }
     val biblioteca by lazy { Biblioteca(this, banco, servidor, preferencias, escopo) }
     val ordenadas by lazy { Ordenadas(biblioteca, armazem, preferencias, escopo) }
-    val tocador by lazy { Tocador(this, biblioteca, banco, preferencias, armazem, escopo, Escutas(biblioteca, servidor, preferencias, contas), rede).also { Widget.acompanhar(this, it) } }
+    val tocador by lazy { Tocador(this, biblioteca, banco, preferencias, armazem, escopo, Escutas(biblioteca, servidor, preferencias, contas), rede).also {
+        Widget.acompanhar(this, it)
+        escopo.launch { mares.acompanhar(it.aSeguir) }
+    } }
     val contas by lazy { Contas(this, banco, rede, escopo) }
     val acervo by lazy { Acervo(this, biblioteca) }
     val mares by lazy { LeitorDeMare(this, banco, armazem) }

@@ -4,6 +4,12 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/), e
 
 ## [Unreleased]
 
+## [0.7.6] - 2027-01-01
+
+### Corrigido
+
+- A onda da barra de progresso às vezes não aparecia, e ficava uma linha reta. Medir o volume da música demorava, e pular antes do fim perdia o que já tinha sido medido. Agora a medição é mais rápida, continua de onde parou, e as próximas da fila são medidas antes de tocar.
+
 ## [0.7.5] - 2027-01-01
 
 ### Adicionado

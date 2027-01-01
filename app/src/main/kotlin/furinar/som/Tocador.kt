@@ -47,6 +47,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -55,6 +56,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -119,6 +121,8 @@ class Tocador(
         ),
     )
     val estado: StateFlow<Estado> = _estado.asStateFlow()
+    /** A música atual e as duas que vêm depois. */
+    val aSeguir: Flow<List<Faixa>> = _estado.map { e -> e.fila.subList(minOf(e.posicao, e.fila.size), minOf(e.posicao + 3, e.fila.size)).map { it.faixa } }
 
     private val _avisos = MutableSharedFlow<Aviso>(extraBufferCapacity = 8, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val avisos: SharedFlow<Aviso> = _avisos.asSharedFlow()
