@@ -24,7 +24,7 @@ gh secret set FURINAR_CHAVE_SENHA
 3. Envie o `master` e espere o CI passar.
 4. Crie e envie a tag: `git tag v1.0.0 && git push origin v1.0.0`.
 
-O `release.yml` roda os testes, assina o APK e publica `furinar-android.apk` com o `SHA256SUMS`.
+O `release.yml` roda os testes, assina o APK e publica `furinar-android.apk` com o `SHA256SUMS`. Versões 0.x saem marcadas como prévia.
 
 Para testar o build sem publicar, rode o mesmo workflow à mão: Actions, Release, Run workflow. O APK fica anexado à execução por 14 dias. Enquanto os segredos da chave não existem, sai uma prévia assinada com uma chave de testes diferente a cada vez, que não instala por cima de outra.
 

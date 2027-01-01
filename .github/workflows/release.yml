@@ -90,5 +90,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/furinar-android.apk dist/SHA256SUMS -R "$GITHUB_REPOSITORY" \
+          # Antes da 1.0, toda versão é prévia
+          previa=()
+          case "$GITHUB_REF_NAME" in v0.*|*-*) previa=(--prerelease) ;; esac
+          cat >> dist/notas.md <<'EOF'
+
+          ## Como instalar
+
+          Android 8.0 ou mais novo. Baixe o `furinar-android.apk` aqui embaixo, abra o arquivo e permita a instalação pelo navegador quando o Android pedir. As próximas versões instalam por cima desta, sem perder nada.
+
+          Achou um problema? Conte em [Issues](https://github.com/LokKol17/furinar-mobile/issues), com o modelo do celular e a versão do Android.
+
+          *Android 8.0 or newer. Download `furinar-android.apk` below, open it and allow your browser to install apps when asked.*
+          EOF
+          gh release create "$GITHUB_REF_NAME" dist/furinar-android.apk dist/SHA256SUMS -R "$GITHUB_REPOSITORY" "${previa[@]}" \
             --title "Furinar para Android ${GITHUB_REF_NAME#v}" --notes-file dist/notas.md --verify-tag
