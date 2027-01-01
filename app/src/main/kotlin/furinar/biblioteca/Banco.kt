@@ -161,12 +161,15 @@ class Banco(contexto: Context) : SQLiteOpenHelper(contexto, "furinar.db", null, 
         }
     }
 
-    /** `null` = ainda não medida. */
+    /** `null` = ainda não medida; vazia = não deu para medir. */
     fun mare(faixa: Faixa): FloatArray? =
         ler("SELECT pontos FROM mares WHERE caminho = ? AND modificada = ?", faixa.chave, "${faixa.versao}") { c ->
             val b = c.getBlob(0) ?: ByteArray(0)
             FloatArray(b.size) { (b[it].toInt() and 255) / 255f }
         }.firstOrNull()
+
+    /** A versão medida de cada uma, com ou sem desenho. */
+    fun maresMedidas(): Map<String, Long> = ler("SELECT caminho, modificada FROM mares") { it.getString(0) to it.getLong(1) }.toMap()
 
     fun guardarMare(faixa: Faixa, pontos: FloatArray) {
         writableDatabase.insertWithOnConflict("mares", null, ContentValues().apply {
@@ -234,4 +237,4 @@ class Banco(contexto: Context) : SQLiteOpenHelper(contexto, "furinar.db", null, 
 }
 
 /** Muda quando o arquivo muda. */
-private val Faixa.versao get() = if (noCelular) modificada else remota!!.tamanho
+internal val Faixa.versao get() = if (noCelular) modificada else remota!!.tamanho

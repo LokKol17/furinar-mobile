@@ -4,6 +4,12 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/), e
 
 ## [Unreleased]
 
+## [0.7.7] - 2027-01-01
+
+### Alterado
+
+- Com o celular carregando e a tela apagada, o Furinar mede aos poucos a onda das músicas que ainda não têm uma. Assim ela já aparece na primeira vez que a música toca. Ele para se o celular esquentar e cede a vez à música que estiver tocando.
+
 ## [0.7.6] - 2027-01-01
 
 ### Corrigido

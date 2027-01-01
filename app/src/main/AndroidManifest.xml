@@ -78,5 +78,10 @@
             android:name=".servidor.ServicoDownloads"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <service
+            android:name=".som.MedirCarregando"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 </manifest>

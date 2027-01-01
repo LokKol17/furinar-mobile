@@ -15,6 +15,7 @@ import furinar.servidor.Rede
 import furinar.servidor.Servidor
 import furinar.som.Acervo
 import furinar.som.LeitorDeMare
+import furinar.som.MedirCarregando
 import furinar.som.Tocador
 import furinar.telas.Artes
 import furinar.telas.Navegador
@@ -41,6 +42,7 @@ class App : Application(), SingletonImageLoader.Factory {
     val tocador by lazy { Tocador(this, biblioteca, banco, preferencias, armazem, escopo, Escutas(biblioteca, servidor, preferencias, contas), rede).also {
         Widget.acompanhar(this, it)
         escopo.launch { mares.acompanhar(it.aSeguir) }
+        escopo.launch { MedirCarregando.acompanhar(this@App, biblioteca, mares) }
     } }
     val contas by lazy { Contas(this, banco, rede, escopo) }
     val acervo by lazy { Acervo(this, biblioteca) }

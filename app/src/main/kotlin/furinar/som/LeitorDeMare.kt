@@ -10,11 +10,16 @@ import android.util.Log
 import furinar.BuildConfig
 import furinar.biblioteca.Banco
 import furinar.biblioteca.Faixa
+import furinar.biblioteca.versao
 import furinar.nucleo.Medidor
 import furinar.servidor.Armazem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
@@ -33,6 +38,7 @@ private const val TENTATIVAS = 2
 private const val PARCIAIS = 24
 /** O começo de uma música é da tela e do som; as próximas podem esperar. */
 private const val FOLGA_MS = 1_500L
+private const val PAUSA_MS = 20_000L
 /**
  * Abaixo da tela e do som, mas não "de segundo plano": essa o Android prende
  * nos núcleos lentos, e a onda demorava mais que a paciência de quem olha.
@@ -42,10 +48,7 @@ private const val PRIORIDADE = 5
 /** Mede o volume da música inteira para a barra Maré. Uma por vez, e uma vez só por faixa. */
 class LeitorDeMare(private val contexto: Context, private val banco: Banco, private val armazem: Armazem) {
     private val fio = Executors.newSingleThreadExecutor { trabalho ->
-        Thread({
-            Process.setThreadPriority(PRIORIDADE)
-            trabalho.run()
-        }, "mare")
+        Thread(trabalho, "mare")
     }.asCoroutineDispatcher()
 
     private val falhas = HashMap<String, Int>()
@@ -65,10 +68,55 @@ class LeitorDeMare(private val contexto: Context, private val banco: Banco, priv
             }
         }
 
+    /** A que está sendo medida sem ninguém esperando por ela: cede a vez a quem está na tela. */
+    @Volatile
+    private var deFundo: Deferred<*>? = null
+
+    /** As que ainda não passaram por uma medição e estão inteiras no celular. */
+    suspend fun faltam(faixas: List<Faixa>): List<Faixa> = withContext(Dispatchers.IO) {
+        val medidas = banco.maresMedidas()
+        val guardadas = armazem.guardadas.value
+        faixas.filter {
+            it.duracaoMs in 1..DURACAO_MAXIMA_MS && medidas[it.chave] != it.versao &&
+                (it.noCelular || guardadas[it.remota?.id]?.completa == true)
+        }
+    }
+
+    /** Mede uma a uma, enquanto [pode]. */
+    suspend fun medirAsQueFaltam(faixas: List<Faixa>, pode: () -> Boolean) {
+        for (faixa in faltam(faixas)) {
+            do {
+                while (!pode()) delay(PAUSA_MS)
+            } while (!medirDeFundo(faixa))
+        }
+    }
+
+    /** `false` se precisou ceder a vez no meio. */
+    private suspend fun medirDeFundo(faixa: Faixa): Boolean = coroutineScope {
+        val medicao = async { obter(faixa, fundo = true) }
+        deFundo = medicao
+        try {
+            medicao.await()
+            true
+        } catch (_: CancellationException) {
+            ensureActive()
+            false
+        } finally {
+            deFundo = null
+        }
+    }
+
     /** O desenho (0 a 1), ou `null` se a faixa não tem um ou ainda não chegou inteira do servidor. */
-    suspend fun ler(faixa: Faixa): FloatArray? = withContext(fio) {
+    suspend fun ler(faixa: Faixa): FloatArray? {
+        deFundo?.cancel()
+        return obter(faixa, fundo = false)
+    }
+
+    private suspend fun obter(faixa: Faixa, fundo: Boolean): FloatArray? = withContext(fio) {
+        // Sem ninguém esperando, os núcleos lentos gastam e esquentam menos
+        Process.setThreadPriority(if (fundo) Process.THREAD_PRIORITY_BACKGROUND else PRIORIDADE)
         if (faixa.duracaoMs > DURACAO_MAXIMA_MS) return@withContext null
-        // Vazia é a que versões antigas desistiram de medir
+        // Vazia é a que não deu para medir: de fundo não se insiste, mas quando ela toca vale tentar de novo
         banco.mare(faixa)?.takeIf { it.isNotEmpty() }?.let { return@withContext it }
         if ((falhas[faixa.chave] ?: 0) >= TENTATIVAS) return@withContext null
         val arquivo = if (faixa.noCelular) null else armazem.completo(faixa.remota!!.id) ?: return@withContext null
@@ -82,6 +130,7 @@ class LeitorDeMare(private val contexto: Context, private val banco: Banco, priv
             // fica lisa, e tenta de novo na próxima vez que a música tocar ou que o app abrir
             falhas.merge(faixa.chave, 1, Int::plus)
             parciais -= faixa.chave
+            if (fundo) banco.guardarMare(faixa, FloatArray(0))
             return@withContext null
         }
         banco.guardarMare(faixa, nova)
