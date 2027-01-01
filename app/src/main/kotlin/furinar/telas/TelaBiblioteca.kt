@@ -89,10 +89,11 @@ fun TelaBiblioteca(nav: Navegador) {
     val conta by app.servidor.conta.collectAsStateWithLifecycle()
     val paginas = rememberPagerState { GUIAS.size }
     val escopo = rememberCoroutineScope()
+    val recursos = LocalResources.current
     Column(Modifier.fillMaxSize()) {
         Topo(stringResource(R.string.biblioteca)) {
             Botao(Icones.aleatorio, stringResource(R.string.embaralhar_tudo)) {
-                musicas?.takeIf { it.isNotEmpty() }?.let { app.tocador.tocarEmbaralhado(it) }
+                embaralhar(app, nav, recursos, musicas.orEmpty())
             }
             Botao(Icones.ajustes, stringResource(R.string.configuracoes)) { nav.abrir(Destino.Configuracoes) }
         }

@@ -1,6 +1,8 @@
 package furinar.telas
 
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -21,6 +23,10 @@ sealed interface Destino {
     data object MaisTocadas : Destino
     data object Baixadas : Destino
     data object Videos : Destino
+    /** As adicionadas por último. */
+    data object Novas : Destino
+    /** As que não tocam há um mês. */
+    data object Esquecidas : Destino
     data object Configuracoes : Destino
     data object Servidor : Destino
     /** Last.fm e ListenBrainz. */
@@ -61,6 +67,10 @@ class Navegador {
     /** Se o Android deixa ler as músicas do celular. */
     var permitido by mutableStateOf(false)
     val recados = SnackbarHostState()
+    /** O palco do Início está à vista: ele já tem os controles, e o player pequeno sai. */
+    var palcoNaTela by mutableStateOf(true)
+    /** A música que o Início mostra para quem ainda não ouviu nada. */
+    var sorteada by mutableStateOf<Faixa?>(null)
 
     val podeVoltar get() = player || pilha.isNotEmpty() || aba != Aba.INICIO
 
@@ -71,9 +81,10 @@ class Navegador {
     }
 
     /** O recado mais novo toma o lugar do anterior, em vez de esperar a vez. */
-    suspend fun recado(texto: String) {
+    suspend fun recado(texto: String, acao: String? = null, aoAgir: () -> Unit = {}) {
         recados.currentSnackbarData?.dismiss()
-        recados.showSnackbar(texto)
+        val r = recados.showSnackbar(texto, acao, duration = if (acao == null) SnackbarDuration.Short else SnackbarDuration.Long)
+        if (r == SnackbarResult.ActionPerformed) aoAgir()
     }
 
     fun sairDaTelaCheia() {

@@ -59,6 +59,13 @@ class Preferencias(contexto: Context) {
     /** No fim da fila, segue com músicas parecidas. */
     val continuarTocando = logica("continuar_tocando", true)
 
+    /** Perguntar ao GitHub se saiu uma versão nova. */
+    val avisarVersao = logica("avisar_versao", true)
+    /** A mais nova que o GitHub mostrou. */
+    val versaoVista = texto("versao_vista", "")
+    /** A que o usuário mandou parar de mostrar no início. */
+    val versaoDispensada = texto("versao_dispensada", "")
+
     val aleatorio = logica("aleatorio", false)
     val repetir = texto("repetir", "")
     val pediuPermissao = logica("pediu_permissao", false)
@@ -67,6 +74,7 @@ class Preferencias(contexto: Context) {
         "letras_da_internet" to letrasDaInternet, "nivelar_volume" to nivelarVolume, "letra_no_video" to letraNoVideo,
         "adiantar_nos_dados" to adiantarNosDados, "avisar_servidor" to avisarServidor, "eq_ligado" to eqLigado,
         "tela_acesa" to telaAcesa, "continuar_tocando" to continuarTocando,
+        "avisar_versao" to avisarVersao,
     )
     private val textosDaCopia = mapOf(
         "ordem_musicas" to ordemMusicas, "ordem_albuns" to ordemAlbuns, "ordem_artistas" to ordemArtistas, "origem" to origem, "eq_ganhos" to eqGanhos,
@@ -93,6 +101,10 @@ class Preferencias(contexto: Context) {
     var filaPosicaoMs: Long
         get() = sp.getLong("fila_posicao", 0)
         set(v) = sp.edit { putLong("fila_posicao", v) }
+
+    var olhouVersaoEm: Long
+        get() = sp.getLong("olhou_versao_em", 0)
+        set(v) = sp.edit { putLong("olhou_versao_em", v) }
 
     private fun logica(chave: String, padrao: Boolean) = nova(sp.getBoolean(chave, padrao)) { putBoolean(chave, it) }
     private fun numero(chave: String, padrao: Int) = nova(sp.getInt(chave, padrao)) { putInt(chave, it) }

@@ -57,6 +57,7 @@ import furinar.R
 import furinar.app
 import furinar.servidor.ServicoDownloads
 import furinar.som.Aviso
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 val PERMISSAO_MUSICA =
@@ -97,19 +98,25 @@ private fun Raiz(nav: Navegador) {
     val contexto = LocalContext.current
     val recursos = LocalResources.current
     val estado by app.tocador.estado.collectAsStateWithLifecycle()
-    val arte by produceState(Arte.padrao, estado.faixa) { value = app.artes.de(estado.faixa) }
+    val mostrada = estado.faixa ?: nav.sorteada
+    val arte by produceState(Arte.padrao, mostrada) { value = app.artes.de(mostrada) }
     val conta by app.servidor.conta.collectAsStateWithLifecycle()
 
     // A permissão pode mudar nas configurações do Android
     LifecycleResumeEffect(Unit) {
         nav.permitido = contexto.podeLerMusicas()
         app.servidor.sincronizar(forcar = false)
+        app.atualizacao.olhar()
         ServicoDownloads.comecar(app)
         app.escopo.launch { app.biblioteca.atualizarVideos(forcar = false) }
         onPauseOrDispose { }
     }
     LaunchedEffect(nav.permitido, conta != null) {
         if (nav.permitido) app.biblioteca.atualizar() else if (conta != null) app.biblioteca.semCelular()
+    }
+    LaunchedEffect(Unit) {
+        app.tocador.pronta.await()
+        if (nav.sorteada == null) nav.sorteada = app.biblioteca.faixas.first { !it.isNullOrEmpty() }!!.random()
     }
     LaunchedEffect(Unit) {
         app.tocador.avisos.collect {
@@ -134,17 +141,18 @@ private fun Raiz(nav: Navegador) {
                 }
                 return@Box
             }
+            val comMini = estado.faixa != null && !(nav.aba == Aba.INICIO && nav.pilha.isEmpty() && nav.palcoNaTela)
+            // Deitado, a altura é pouca: as duas barras ficam lado a lado
+            val baixa = LocalConfiguration.current.run { screenWidthDp > screenHeightDp && screenHeightDp < 480 }
             Column(Modifier.fillMaxSize().livreDosLados()) {
-                Box(Modifier.weight(1f).fillMaxWidth()) { Conteudo(nav) }
-                // Deitado, a altura é pouca: as duas barras ficam lado a lado
-                val baixa = LocalConfiguration.current.run { screenWidthDp > screenHeightDp && screenHeightDp < 480 }
-                if (baixa && estado.faixa != null) {
+                Box(Modifier.weight(1f).fillMaxWidth()) { Conteudo(nav, arte) }
+                if (baixa && comMini) {
                     Row(Modifier.drawBehind { drawRect(cores.fundoAgua) }.navigationBarsPadding(), verticalAlignment = Alignment.CenterVertically) {
                         MiniPlayer(nav, estado, Modifier.weight(1f))
                         BarraDeAbas(nav, Modifier.width(312.dp))
                     }
                 } else {
-                    if (estado.faixa != null) MiniPlayer(nav, estado)
+                    AnimatedVisibility(comMini) { MiniPlayer(nav, estado) }
                     BarraDeAbas(nav)
                 }
             }
@@ -156,14 +164,14 @@ private fun Raiz(nav: Navegador) {
             SnackbarHost(
                 nav.recados,
                 if (nav.player) Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 50.dp)
-                else Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 150.dp),
-            ) { Snackbar(it, containerColor = cores.texto, contentColor = cores.fundo) }
+                else Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (comMini && !baixa) 150.dp else 82.dp),
+            ) { Snackbar(it, containerColor = cores.texto, contentColor = cores.fundo, actionColor = cores.alto) }
         }
     }
 }
 
 @Composable
-private fun Conteudo(nav: Navegador) {
+private fun Conteudo(nav: Navegador, arte: Arte) {
     val guardadas = rememberSaveableStateHolder()
     AnimatedContent(
         Triple(nav.aba, nav.pilha.size, nav.pilha.lastOrNull()),
@@ -173,7 +181,7 @@ private fun Conteudo(nav: Navegador) {
         guardadas.SaveableStateProvider("$aba/${destino ?: ""}") {
             when (destino) {
                 null -> when (aba) {
-                    Aba.INICIO -> TelaInicio(nav)
+                    Aba.INICIO -> TelaInicio(nav, arte)
                     Aba.BIBLIOTECA -> TelaBiblioteca(nav)
                     Aba.BUSCAR -> TelaBusca(nav)
                 }

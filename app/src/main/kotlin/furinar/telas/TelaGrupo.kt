@@ -203,6 +203,11 @@ private fun montar(destino: Destino): Grupo? {
                 Icones.baixada, vazio = R.string.sem_baixadas to R.string.sem_baixadas_dica,
             )
         }
+        Destino.Novas, Destino.Esquecidas -> {
+            val hoje by lembrarApp().vitrine.hoje.collectAsStateWithLifecycle()
+            if (destino == Destino.Novas) Grupo(stringResource(R.string.chegou_agora), null, hoje.novas, Icones.adicionar)
+            else Grupo(stringResource(R.string.esquecidas), stringResource(R.string.esquecidas_texto), hoje.esquecidas, Icones.lua)
+        }
         Destino.Configuracoes, Destino.Servidor, Destino.Contas, Destino.Permissao, Destino.Videos -> null
     }
 }

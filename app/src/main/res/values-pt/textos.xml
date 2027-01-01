@@ -11,8 +11,7 @@
     <string name="playlists">Playlists</string>
     <string name="favoritas">Favoritas</string>
     <string name="mais_tocadas">Mais tocadas</string>
-    <string name="continue_ouvindo">Continue ouvindo</string>
-    <string name="chegou_agora">Chegou agora</string>
+    <string name="chegou_agora">Chegaram agora</string>
     <string name="artista_desconhecido">Artista desconhecido</string>
     <string name="varios_artistas">Vários artistas</string>
     <string name="favorita">Favorita</string>
@@ -34,6 +33,10 @@
     <string name="anterior">Anterior</string>
     <string name="proxima">Próxima</string>
     <string name="embaralhar">Embaralhar</string>
+    <string name="embaralhar_a_biblioteca">Embaralhar tudo</string>
+    <string name="embaralhar_so">Embaralhar só…</string>
+    <string name="embaralhando">Embaralhando: %1$s</string>
+    <string name="desfazer">Desfazer</string>
     <string name="embaralhar_tudo">Embaralhar todas as músicas</string>
     <string name="aleatorio_ligado">Aleatório ligado</string>
     <string name="aleatorio_desligado">Aleatório desligado</string>
@@ -86,7 +89,6 @@
     <string name="sem_albuns">Nenhum álbum ainda</string>
     <string name="sem_albuns_dica">Os arquivos não trazem essa informação. As músicas estão todas na guia Músicas.</string>
     <string name="sem_artistas">Nenhum artista ainda</string>
-    <string name="ver_musicas">Ver as músicas</string>
     <string name="sem_playlists">Nenhuma playlist ainda</string>
     <string name="sem_playlists_dica">Crie uma aqui ou pelo menu de qualquer música.</string>
     <string name="playlist_vazia">Esta playlist está vazia</string>
@@ -242,6 +244,16 @@
     <string name="copia_reposta">Cópia restaurada</string>
     <string name="copia_reposta_parte">Cópia restaurada. %1$d das %2$d músicas dela estão na sua biblioteca.</string>
     <string name="mudar_a_ordem">Mudar a ordem</string>
+    <string name="parou_em">%1$s, parou em %2$s</string>
+    <string name="ver_todas">Ver todas</string>
+    <string name="abrir_lista">Abrir a lista</string>
+    <string name="esquecidas">Esquecidas</string>
+    <string name="esquecidas_texto">Sem tocar há um mês</string>
+    <string name="versao_nova">Saiu o Furinar %1$s</string>
+    <string name="versao_nova_ver">Ver o que mudou e baixar</string>
+    <string name="dispensar">Dispensar</string>
+    <string name="avisar_versao">Avisar quando sair uma versão nova</string>
+    <string name="avisar_versao_texto">Pergunta ao GitHub uma vez por dia. Nada sobre você nem sobre as suas músicas é enviado.</string>
     <string name="para_redescobrir">Para redescobrir</string>
     <string name="subir_na_fila">Subir na fila</string>
     <string name="descer_na_fila">Descer na fila</string>
@@ -266,8 +278,8 @@
     <string name="som_para">A música para com a tela apagada?</string>
     <string name="som_para_texto">Alguns celulares fecham apps para poupar bateria. Abra as configurações do Furinar e deixe a bateria sem restrições.</string>
     <plurals name="n_musicas">
-        <item quantity="one">%d música</item>
-        <item quantity="many">%d músicas</item>
-        <item quantity="other">%d músicas</item>
+        <item quantity="one">%,d música</item>
+        <item quantity="many">%,d músicas</item>
+        <item quantity="other">%,d músicas</item>
     </plurals>
 </resources>

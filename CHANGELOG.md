@@ -4,6 +4,21 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/), e
 
 ## [Unreleased]
 
+## [0.7.2] - 2027-01-01
+
+### Adicionado
+
+- Início novo, feito para quem põe tudo no aleatório: a música em que você parou, com a onda no ponto certo, e um botão grande que embaralha a biblioteca inteira. Enquanto toca, a onda anda e arrastar de lado troca de música.
+- "Embaralhar só…": favoritas, um gênero, uma década, as mais tocadas ou as esquecidas. Toque para embaralhar, segure para abrir a lista.
+- "Desfazer" depois de embaralhar: a fila de antes volta, no mesmo ponto.
+- Músicas sem capa ganham um desenho próprio, uma gota caindo na água, cada uma numa cor.
+- Aviso de versão nova. O app pergunta ao GitHub uma vez por dia, e dá para desligar em Configurações.
+
+### Alterado
+
+- O aleatório espalha os artistas pela fila e deixa para depois o que você ouviu nos últimos dias.
+- "Chegaram agora" e "Para redescobrir" mostram músicas, e não álbuns.
+
 ## [0.7.1] - 2026-12-31
 
 ### Alterado

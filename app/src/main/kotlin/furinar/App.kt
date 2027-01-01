@@ -18,6 +18,7 @@ import furinar.som.LeitorDeMare
 import furinar.som.Tocador
 import furinar.telas.Artes
 import furinar.telas.Navegador
+import furinar.telas.Vitrine
 import furinar.telas.carregadorDeCapas
 import furinar.telas.podeLerMusicas
 import kotlinx.coroutines.CoroutineScope
@@ -45,6 +46,8 @@ class App : Application(), SingletonImageLoader.Factory {
     /** Aqui, e não na tela, para continuar no mesmo lugar quando o Android a recria. */
     val navegador by lazy { Navegador() }
     val artes by lazy { Artes(this) }
+    val vitrine by lazy { Vitrine(biblioteca, armazem, escopo) }
+    val atualizacao by lazy { Atualizacao(preferencias, rede, escopo) }
 
     override fun newImageLoader(context: PlatformContext) = carregadorDeCapas(this)
 

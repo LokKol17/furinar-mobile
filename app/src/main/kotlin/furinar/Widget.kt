@@ -22,6 +22,7 @@ import furinar.som.ServicoMusica
 import furinar.som.Tocador
 import furinar.telas.Arte
 import furinar.telas.Principal
+import furinar.telas.gota
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -53,7 +54,7 @@ class Widget : AppWidgetProvider() {
             val quem = ComponentName(app, Widget::class.java)
             if (gerente.getAppWidgetIds(quem).isEmpty()) return
             val cores = (if (faixa == null) Arte.padrao else app.artes.de(faixa)).paleta
-            val capa = faixa?.let { f -> withContext(Dispatchers.IO) { lerCapa(app, f.uri, LADO, grande = false)?.let(::arredondar) } }
+            val capa = faixa?.let { f -> withContext(Dispatchers.IO) { arredondar(lerCapa(app, f.uri, LADO, grande = false) ?: f.gota.imagem(LADO)) } }
             val v = RemoteViews(app.packageName, R.layout.widget)
             v.setInt(R.id.widget_fundo, "setColorFilter", cores.fundo)
             if (capa != null) v.setImageViewBitmap(R.id.widget_capa, capa) else v.setImageViewResource(R.id.widget_capa, R.drawable.icone_chapeu)

@@ -31,6 +31,9 @@ data class NaFila(
     val sugerida: Boolean = false,
 )
 
+/** A fila como estava, para desfazer uma troca. */
+class Foto(val fila: List<NaFila>, val posicao: Int, val posicaoMs: Long, val aleatorio: Boolean, val tocando: Boolean)
+
 @Immutable
 data class Estado(
     val faixa: Faixa? = null,

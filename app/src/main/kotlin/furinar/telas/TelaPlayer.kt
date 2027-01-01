@@ -2,6 +2,7 @@ package furinar.telas
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -35,7 +36,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -113,7 +113,7 @@ fun TelaPlayer(nav: Navegador, arte: Arte) {
         // Num tablet, deitado é o normal: lá, só pelo botão
         val celular = LocalConfiguration.current.smallestScreenWidthDp < 600
         if (video && (nav.telaCheia || (deitado && celular && !nav.semCheia))) {
-            VideoCheio(nav, estado, arte, lembrarMare(estado))
+            VideoCheio(nav, estado, arte, lembrarMare(estado.faixa))
         } else if (deitado) {
             // Um fundo só, de ponta a ponta; o palco e os controles ficam soltos sobre ele
             Crossfade(arte, animationSpec = tween(600), label = "nevoa") { a ->
@@ -137,9 +137,7 @@ fun TelaPlayer(nav: Navegador, arte: Arte) {
 private fun Palco(nav: Navegador, arte: Arte, estado: Estado, modifier: Modifier, solto: Boolean = false) {
     val app = lembrarApp()
     val cores = LocalCores.current
-    val escopo = rememberCoroutineScope()
     val lado = remember { Animatable(0f) }
-    val limite = with(LocalDensity.current) { 80.dp.toPx() }
     val video = estado.faixa?.video == true
     val letraNoVideo by app.preferencias.letraNoVideo.fluxo.collectAsStateWithLifecycle()
     val verLetra = if (video) letraNoVideo else nav.verLetra
@@ -147,17 +145,7 @@ private fun Palco(nav: Navegador, arte: Arte, estado: Estado, modifier: Modifier
     Box(
         modifier
             .clip(RoundedCornerShape(0.dp))
-            .draggable(
-                rememberDraggableState { d -> escopo.launch { lado.snapTo(lado.value + d) } },
-                Orientation.Horizontal,
-                onDragStopped = { v ->
-                    val foi = lado.value
-                    if (abs(foi) > limite || (abs(v) > 1500 && foi * v > 0)) {
-                        if (foi < 0) app.tocador.proxima() else app.tocador.anterior()
-                    }
-                    lado.animateTo(0f)
-                },
-            ),
+            .trocaDeMusica(lado),
     ) {
         if (!solto) Crossfade(arte, animationSpec = tween(600), label = "nevoa") { a ->
             Box(Modifier.fillMaxSize().drawBehind { nevoa(a, cores, if (verLetra) VEU_DA_LETRA else 0f) })
@@ -172,7 +160,7 @@ private fun Palco(nav: Navegador, arte: Arte, estado: Estado, modifier: Modifier
                     a, solto,
                     Modifier
                         .fillMaxSize()
-                        .graphicsLayer { translationX = lado.value * .6f; alpha = 1f - (abs(lado.value) / size.width).coerceIn(0f, .7f) }
+                        .segueODedo(lado)
                         .clickable(remember { MutableInteractionSource() }, null, onClickLabel = stringResource(R.string.mostrar_letra)) { nav.verLetra = true },
                 )
             }
@@ -191,11 +179,33 @@ private fun Palco(nav: Navegador, arte: Arte, estado: Estado, modifier: Modifier
     }
 }
 
+/** Arrastar de lado passa para a próxima ou volta para a anterior. */
+@Composable
+fun Modifier.trocaDeMusica(lado: Animatable<Float, AnimationVector1D>): Modifier {
+    val tocador = lembrarApp().tocador
+    val escopo = rememberCoroutineScope()
+    val limite = with(LocalDensity.current) { 80.dp.toPx() }
+    return draggable(
+        rememberDraggableState { d -> escopo.launch { lado.snapTo(lado.value + d) } },
+        Orientation.Horizontal,
+        onDragStopped = { v ->
+            val foi = lado.value
+            if (abs(foi) > limite || (abs(v) > 1500 && foi * v > 0)) {
+                if (foi < 0) tocador.proxima() else tocador.anterior()
+            }
+            lado.animateTo(0f)
+        },
+    )
+}
+
+fun Modifier.segueODedo(lado: Animatable<Float, AnimationVector1D>) =
+    graphicsLayer { translationX = lado.value * .6f; alpha = 1f - (abs(lado.value) / size.width).coerceIn(0f, .7f) }
+
 /** Quanto o fundo escurece por cima da capa desfocada, para o texto se ler. */
 private const val VEU_DA_LETRA = .78f
 private const val VEU_DEITADO = .66f
 
-private fun DrawScope.nevoa(a: Arte, cores: Cores, veu: Float) {
+fun DrawScope.nevoa(a: Arte, cores: Cores, veu: Float) {
     drawRect(cores.alto)
     a.nevoa?.let {
         drawImage(it, dstSize = IntSize(size.width.toInt() + 1, size.height.toInt() + 1), filterQuality = FilterQuality.Medium)
@@ -207,10 +217,11 @@ private fun DrawScope.nevoa(a: Arte, cores: Cores, veu: Float) {
 /**
  * A água do painel, com a capa refletida a partir da crista das ondas. O painel
  * mostra da linha para baixo, e a Maré, o que sobe dela: o desenho é o mesmo.
+ * No fundo, a água vira a cor [fim].
  */
-private fun DrawScope.agua(arte: Arte, cores: Cores, altura: Float) {
+fun DrawScope.agua(arte: Arte, cores: Cores, altura: Float, fim: Color = cores.fundoAgua) {
     val linha = ALTURA_MARE.toPx()
-    drawRect(Brush.verticalGradient(0f to cores.agua, .62f to cores.fundoAgua, startY = linha, endY = altura), size = Size(size.width, altura))
+    drawRect(Brush.verticalGradient(0f to cores.agua, .62f to fim, startY = linha, endY = altura), size = Size(size.width, altura))
     val reflexo = arte.reflexo ?: return
     val sobra = 24.dp.toPx()
     val crista = linha - CRISTA.toPx()
@@ -223,13 +234,8 @@ private fun DrawScope.agua(arte: Arte, cores: Cores, altura: Float) {
 
 @Composable
 private fun Capa(arte: Arte, solta: Boolean, modifier: Modifier) {
-    val cores = LocalCores.current
     BoxWithConstraints(modifier, contentAlignment = Alignment.BottomCenter) {
-        val capa = arte.capa
-        if (capa == null) {
-            Icon(Icones.nota, null, Modifier.align(Alignment.Center).size(120.dp), tint = cores.fraco)
-            return@BoxWithConstraints
-        }
+        val capa = arte.capa ?: return@BoxWithConstraints
         if (solta) {
             Box(Modifier.fillMaxSize().statusBarsPadding().padding(top = 50.dp, start = 24.dp, end = 24.dp, bottom = 20.dp), Alignment.Center) {
                 Image(capa, null, Modifier.aspectRatio(1f).clip(CantoCartao), contentScale = ContentScale.Crop)
@@ -263,20 +269,12 @@ private fun Painel(nav: Navegador, arte: Arte, estado: Estado, modifier: Modifie
     val tocador = app.tocador
     val cores = LocalCores.current
     val faixa = estado.faixa
-    val escopo = rememberCoroutineScope()
     val posicao = lembrarPosicao(tocador, faixa, estado.tocando)
     var arrasto by remember { mutableStateOf<Float?>(null) }
 
-    // A do servidor só dá para medir depois de chegar inteira
-    val guardadas by app.armazem.guardadas.collectAsStateWithLifecycle()
-    fun inteira(f: Faixa?) = f != null && (f.noCelular || guardadas[f.remota?.id]?.completa == true)
-    val mare by produceState<FloatArray?>(null, faixa, inteira(faixa)) {
-        value = null
-        value = faixa?.let { app.mares.ler(it) }
-    }
+    val mare = lembrarMare(faixa)
     // A próxima já fica medida para a troca, só com o player aberto
-    val seguinte = estado.fila.getOrNull(estado.posicao + 1)?.faixa
-    LaunchedEffect(faixa, seguinte, inteira(seguinte)) { seguinte?.let { app.mares.ler(it) } }
+    lembrarMare(estado.fila.getOrNull(estado.posicao + 1)?.faixa)
 
     var altura by remember { mutableIntStateOf(0) }
     Box(modifier) {

@@ -11,7 +11,7 @@ English | [Português](README.pt-BR.md)
 <img src="docs/imagens/player.webp" width="24%" alt="The player: the cover fades into its own reflection, and the progress bar is the waterline, shaped by the loudness of the song" />
 <img src="docs/imagens/letra.webp" width="24%" alt="Synced lyrics filling as they are sung" />
 <img src="docs/imagens/albuns.webp" width="24%" alt="Album grid" />
-<img src="docs/imagens/inicio.webp" width="24%" alt="Home, with favorites, downloads and recent albums" />
+<img src="docs/imagens/inicio.webp" width="24%" alt="Home, with the last song, the shuffle button and recent songs" />
 
 <img src="docs/imagens/video.webp" width="97%" alt="A music video in full screen with lyrics over it" />
 
@@ -22,6 +22,7 @@ Furinar is a free music player. It plays the songs on your phone and the ones on
 ## What it does
 
 - **Follows the cover.** Background, buttons and the widget take their colors from the album you're playing.
+- **Shuffles in one tap.** Your whole library, or just your favorites, a genre or a decade. Shuffle spreads artists apart and leaves what you heard recently for later.
 - **Maré, the progress bar.** Its waves rise and fall with the loudness of the song, so you can see the quiet verse and the big chorus before you get there.
 - **Synced lyrics.** From the file itself, from `.lrc` files, from your server or from [LRCLIB](https://lrclib.net). Tap a line to jump to it.
 - **One library.** A song that is both on the phone and on the server shows up once, and plays from the phone.
@@ -35,7 +36,7 @@ Furinar is a free music player. It plays the songs on your phone and the ones on
 
 ## Privacy
 
-Furinar talks only to the server you set up, to LRCLIB to find lyrics (you can turn it off), and to Last.fm or ListenBrainz if you connect them. Your server password isn't stored: the phone keeps an encrypted token, left out of backups. It asks for access to audio files and nothing else; for videos, it only sees the folders you choose.
+Furinar talks only to the server you set up, to LRCLIB to find lyrics, to GitHub once a day to check for a new version, and to Last.fm or ListenBrainz if you connect them. Online lyrics and the version check can be turned off. Your server password isn't stored: the phone keeps an encrypted token, left out of backups. It asks for access to audio files and nothing else; for videos, it only sees the folders you choose.
 
 ## Requirements
 

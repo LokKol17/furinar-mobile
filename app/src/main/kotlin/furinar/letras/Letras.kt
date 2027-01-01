@@ -7,6 +7,7 @@ import furinar.BuildConfig
 import furinar.Preferencias
 import furinar.biblioteca.Banco
 import furinar.biblioteca.Faixa
+import furinar.lerAte
 import furinar.nucleo.Letra
 import furinar.nucleo.Registro
 import furinar.nucleo.letraDoTexto
@@ -99,7 +100,7 @@ class Letras(
     }
 
     private fun lerTexto(uri: Uri): String? =
-        contexto.contentResolver.openInputStream(uri)?.use { decodificar(it.readNBytesAte(TAMANHO_MAXIMO)) }
+        contexto.contentResolver.openInputStream(uri)?.use { decodificar(it.lerAte(TAMANHO_MAXIMO)) }
 
     private fun noLrclib(f: Faixa): String? {
         val segundos = Math.round(f.duracaoMs / 1000.0).toInt()
@@ -136,7 +137,7 @@ class Letras(
             c.setRequestProperty("User-Agent", "Furinar-Android/${BuildConfig.VERSION_NAME}")
             c.setRequestProperty("Lrclib-App-Id", LRCLIB_APP_ID)
             return when (val codigo = c.responseCode) {
-                200 -> String(c.inputStream.use { it.readNBytesAte(4 * TAMANHO_MAXIMO) })
+                200 -> String(c.inputStream.use { it.lerAte(4 * TAMANHO_MAXIMO) })
                 404 -> null
                 else -> throw IOException("LRCLIB: $codigo")
             }
@@ -144,17 +145,6 @@ class Letras(
             c.disconnect()
         }
     }
-}
-
-private fun java.io.InputStream.readNBytesAte(limite: Int): ByteArray {
-    val saida = java.io.ByteArrayOutputStream()
-    val pedaco = ByteArray(16 * 1024)
-    while (saida.size() < limite) {
-        val n = read(pedaco)
-        if (n < 0) break
-        saida.write(pedaco, 0, n)
-    }
-    return saida.toByteArray()
 }
 
 /** UTF-8, e na falta dele a codificação antiga do Windows, comum em `.lrc` velhos. */

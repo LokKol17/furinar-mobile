@@ -69,6 +69,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import furinar.R
+import furinar.biblioteca.Faixa
 import furinar.letras.Resposta
 import furinar.nucleo.Letra
 import furinar.nucleo.Linha
@@ -292,10 +293,12 @@ private fun LetraSobreVideo(estado: Estado, modifier: Modifier) {
 
 /** O desenho da barra, para quando só o vídeo está na tela. */
 @Composable
-fun lembrarMare(estado: Estado): FloatArray? {
+fun lembrarMare(faixa: Faixa?): FloatArray? {
     val app = lembrarApp()
-    val faixa = estado.faixa
-    val mare by produceState<FloatArray?>(null, faixa) {
+    // A do servidor só dá para medir depois de chegar inteira
+    val guardadas by app.armazem.guardadas.collectAsStateWithLifecycle()
+    val inteira = faixa != null && (faixa.noCelular || guardadas[faixa.remota?.id]?.completa == true)
+    val mare by produceState<FloatArray?>(null, faixa, inteira) {
         value = null
         value = faixa?.let { app.mares.ler(it) }
     }

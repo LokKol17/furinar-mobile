@@ -6,13 +6,19 @@ import android.util.LruCache
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -58,18 +64,31 @@ fun carregadorDeCapas(contexto: Context): ImageLoader = ImageLoader.Builder(cont
     .crossfade(120)
     .build()
 
-/** A capa numa lista, ou uma nota musical quando não tem. */
+/** As que já se sabe não terem capa: o desenho delas aparece de uma vez, sem piscar. Só na thread da tela. */
+private val semCapa = HashSet<String>()
+
+/** A capa numa lista, ou o desenho da gota quando a música não tem uma. */
 @Composable
 fun Miniatura(faixa: Faixa?, modifier: Modifier = Modifier, canto: Dp = 7.dp) {
+    var falta by remember(faixa?.chave) { mutableStateOf(faixa != null && faixa.chave in semCapa) }
     Box(
-        modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(canto)).background(MaterialTheme.colorScheme.surfaceVariant),
+        modifier.clip(RoundedCornerShape(canto)).background(MaterialTheme.colorScheme.surfaceVariant)
+            .then(if (falta && faixa != null) Modifier.comGota(faixa) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Icones.nota, null, Modifier.fillMaxSize(.42f), tint = MaterialTheme.colorScheme.onSurface.copy(alpha = .3f))
-        if (faixa != null) {
-            AsyncImage(CapaPequena(faixa), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        }
+        if (faixa == null) return@Box Icon(Icones.nota, null, Modifier.fillMaxSize(.42f), tint = MaterialTheme.colorScheme.onSurface.copy(alpha = .3f))
+        AsyncImage(
+            CapaPequena(faixa), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+            onSuccess = { semCapa -= faixa.chave; falta = false },
+            onError = { semCapa += faixa.chave; falta = true },
+        )
     }
+}
+
+private fun Modifier.comGota(faixa: Faixa) = drawWithCache {
+    // Pronta numa imagem: redesenhar os anéis a cada quadro pesaria ao rolar
+    val imagem = faixa.gota.imagem(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1)).asImageBitmap()
+    onDrawBehind { drawImage(imagem) }
 }
 
 /** Tudo o que o player tira da capa de uma faixa, pronto para desenhar. */
@@ -100,10 +119,10 @@ class Artes(private val contexto: Context) {
         return withContext(Dispatchers.Default) {
             val lado = contexto.resources.displayMetrics.run { minOf(widthPixels, heightPixels) }.coerceAtMost(1440)
             val capa = withContext(Dispatchers.IO) { lerCapa(contexto, faixa.uri, lado, grande = true) }
-                ?: return@withContext null
-            runCatching { preparar(capa) }.getOrNull()
-            // Sem capa não guarda: a do servidor pode chegar quando a rede voltar
-        }?.also { prontas.put(faixa.chave, it) } ?: Arte.padrao
+            runCatching { preparar(capa ?: faixa.gota.imagem(lado)) }.getOrNull()
+                // O desenho não fica guardado: a capa do servidor pode chegar quando a rede voltar
+                ?.also { if (capa != null) prontas.put(faixa.chave, it) }
+        } ?: Arte.padrao
     }
 
     private fun preparar(capa: Bitmap): Arte {

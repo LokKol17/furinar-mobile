@@ -89,6 +89,52 @@ fun paletaDa(cor: Int?): Paleta {
     )
 }
 
+/** Uma cor viva tirada de um nome: sempre a mesma para ele. */
+fun corDoNome(nome: String): Int = corViva(matizDoNome(nome))
+
+/** A cor de cada nome, mudada quando sairia parecida com a de um vizinho. O dourado das favoritas vem antes do primeiro. */
+fun coresLadoALado(nomes: List<String>): List<Int> {
+    val matizes = ArrayList<Int>().apply { add(MATIZ_DO_OURO) }
+    fun perto(a: Int, b: Int) = minOf((a - b).mod(360), (b - a).mod(360)) < VIZINHAS
+    for (nome in nomes) {
+        var m = matizDoNome(nome)
+        repeat(8) { if (matizes.takeLast(2).any { perto(it, m) }) m = (m + VIZINHAS) % 360 }
+        matizes += m
+    }
+    return matizes.drop(1).map(::corViva)
+}
+
+private const val MATIZ_DO_OURO = 82
+/** Dois matizes a menos disto, em graus, parecem a mesma cor. */
+private const val VIZINHAS = 50
+
+private fun corViva(graus: Int) = oklch(0.72, CROMA_DO_NOME, graus * PI / 180)
+
+private const val CROMA_DO_NOME = 0.135
+
+private fun matizDoNome(nome: String) = espalhar(nome.hashCode()).mod(360)
+
+/** As cores do desenho de uma música sem capa: uma gota caindo na água. */
+class TonsDaGota(
+    /** O fundo, de cima para baixo. */
+    val alto: Int,
+    val baixo: Int,
+    /** De fora para dentro, com transparência: o meio e a borda de cada anel. */
+    val aneis: List<Pair<Int, Int>>,
+    val gota: Int,
+)
+
+fun tonsDaGota(nome: String): TonsDaGota {
+    val h = matizDoNome(nome) * PI / 180
+    val c = CROMA_DO_NOME
+    fun Int.comAlfa(a: Double) = (this and 0xFFFFFF) or ((a * 255).toInt() shl 24)
+    return TonsDaGota(
+        alto = oklch(0.30, c * 0.7, h), baixo = oklch(0.52, c, h),
+        aneis = List(6) { oklch(0.5 + 0.045 * it, c, h).comAlfa(0.45) to oklch(0.86, c * 0.6, h).comAlfa(0.25 + 0.1 * it) },
+        gota = oklch(0.95, 0.03, h),
+    )
+}
+
 private fun linear(c: Double) = if (c <= 0.04045) c / 12.92 else ((c + 0.055) / 1.055).pow(2.4)
 private fun gama(c: Double) = if (c <= 0.0031308) c * 12.92 else 1.055 * c.pow(1 / 2.4) - 0.055
 

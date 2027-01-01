@@ -30,6 +30,7 @@ import furinar.nucleo.ErroServidor
 import furinar.nucleo.Perfil
 import furinar.nucleo.fatorDoSono
 import furinar.nucleo.lerEq
+import furinar.nucleo.normalizarBusca
 import furinar.nucleo.ordemAleatoria
 import furinar.nucleo.parecidas
 import furinar.servidor.Armazem
@@ -68,6 +69,8 @@ private const val PREPARO_MS = 12_000L
 /** Quantas parecidas entram quando a fila chega na última. */
 private const val PARECIDAS = 10
 private const val RECENTE_MS = 24 * 3_600_000L
+/** Uma música que tocou agora espera mais no aleatório; depois deste tempo, nada. */
+private const val ESPERA_MS = 7 * 24 * 3_600_000L
 
 /** Uma posição guardada a menos disto do fim é a de uma música que terminou. */
 private const val NO_FIM_MS = 1_500L
@@ -187,7 +190,7 @@ class Tocador(
         if (lista.isEmpty()) return
         val inicio = indice.coerceIn(lista.indices)
         if (_estado.value.aleatorio) {
-            carregar(ordemAleatoria(lista.size, inicio, Random).map { nova(lista[it], it) }, 0)
+            carregar(sortear(lista, inicio).map { nova(lista[it], it) }, 0)
         } else {
             carregar(lista.mapIndexed { i, f -> nova(f, i) }, inicio)
         }
@@ -195,10 +198,44 @@ class Tocador(
         tocarAgora()
     }
 
-    fun tocarEmbaralhado(lista: List<Faixa>) {
+    /** Começa pela [primeira], ou por qualquer uma. */
+    fun tocarEmbaralhado(lista: List<Faixa>, primeira: Faixa? = null) {
         if (lista.isEmpty()) return
         definirAleatorio(true)
-        tocar(lista, Random.nextInt(lista.size))
+        // Pela chave: os dados da faixa podem ter sido completados depois que a tela a escolheu
+        val inicio = if (primeira == null) -1 else lista.indexOfFirst { it.chave == primeira.chave }
+        carregar(sortear(lista, inicio).map { nova(lista[it], it) }, 0)
+        erros = 0
+        tocarAgora()
+    }
+
+    /** O aleatório que espalha os artistas e deixa para depois o que tocou nos últimos dias. */
+    private fun sortear(lista: List<Faixa>, primeira: Int): IntArray {
+        val escutas = biblioteca.escutas.value
+        val agora = System.currentTimeMillis()
+        return ordemAleatoria(
+            lista.size, primeira, Random,
+            artista = { lista[it].artista?.let(::normalizarBusca) },
+            recencia = { 1 - (agora - (escutas[lista[it].chave]?.ultima ?: 0)).toDouble() / ESPERA_MS },
+        )
+    }
+
+    /** As que dá para tocar agora: sem rede, só as que estão no celular. */
+    fun tocaveis(lista: List<Faixa>): List<Faixa> {
+        if (rede.ligada.value) return lista
+        val guardadas = armazem.guardadas.value
+        return lista.filter { it.noCelular || guardadas[it.remota?.id]?.completa == true }.ifEmpty { lista }
+    }
+
+    fun foto(): Foto? = if (fila.isEmpty()) null else Foto(fila, pos, player.currentPosition, _estado.value.aleatorio, player.playWhenReady)
+
+    /** Desfaz uma troca de fila: a mesma música, no mesmo ponto, tocando ou parada como estava. */
+    fun voltarA(foto: Foto) {
+        if (!foto.tocando) player.pause()
+        definirAleatorio(foto.aleatorio)
+        carregar(foto.fila, foto.posicao, foto.posicaoMs, preparar = foto.tocando || foto.fila[foto.posicao].faixa.noCelular)
+        erros = 0
+        if (foto.tocando) tocarAgora()
     }
 
     /** O botão Tocar de um álbum ou playlist: do começo, sem embaralhar. */
@@ -288,7 +325,7 @@ class Tocador(
         definirAleatorio(ligado)
         if (fila.size > 1) {
             val atual = fila[pos]
-            fila = if (ligado) ordemAleatoria(fila.size, pos, Random).map { fila[it] } else fila.sortedBy { it.original }
+            fila = if (ligado) sortear(fila.map { it.faixa }, pos).map { fila[it] } else fila.sortedBy { it.original }
             pos = fila.indexOf(atual)
             filaMudou()
         }

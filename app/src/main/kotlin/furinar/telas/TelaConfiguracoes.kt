@@ -75,6 +75,9 @@ fun TelaConfiguracoes(nav: Navegador) {
     val telaAcesa by p.telaAcesa.fluxo.collectAsStateWithLifecycle()
     val escolherLrc = lembrarEscolhaDeLrc()
     val continuar by p.continuarTocando.fluxo.collectAsStateWithLifecycle()
+    val avisarVersao by p.avisarVersao.fluxo.collectAsStateWithLifecycle()
+    val versaoNova by app.atualizacao.nova.collectAsStateWithLifecycle()
+    val abrirVersao = lembrarPaginaDaVersao()
     val recursos = LocalResources.current
     // Do app, e não da tela: sair dela não interrompe
     val guardarCopia = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { arquivo ->
@@ -158,8 +161,13 @@ fun TelaConfiguracoes(nav: Navegador) {
                     runCatching { reporCopia.launch(arrayOf("*/*")) }
                 }
                 Secao(R.string.sobre)
+                versaoNova?.let { v -> LinhaDeMenu(null, stringResource(R.string.versao_nova, v), detalhe = stringResource(R.string.versao_nova_ver), cor = MaterialTheme.colorScheme.primary) { abrirVersao(v) } }
+                Chave(R.string.avisar_versao, R.string.avisar_versao_texto, avisarVersao) {
+                    p.avisarVersao.valor = it
+                    app.atualizacao.olhar()
+                }
                 Text(
-                    stringResource(R.string.sobre_texto, BuildConfig.VERSION_NAME), Modifier.padding(horizontal = 24.dp),
+                    stringResource(R.string.sobre_texto, BuildConfig.VERSION_NAME), Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, lineHeight = 21.sp,
                 )
             }

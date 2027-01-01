@@ -42,4 +42,20 @@ class CoresTest {
     @Test fun `contraste de preto e branco`() {
         assertEquals(21.0, contraste(rgb(0, 0, 0), rgb(255, 255, 255)), 0.01)
     }
+
+    @Test fun `a cor do nome e sempre a mesma e varia entre nomes`() {
+        assertEquals(corDoNome("ensaio_03"), corDoNome("ensaio_03"))
+        assertTrue((1..40).map { corDoNome("faixa $it") }.toSet().size > 30)
+        assertEquals(6, tonsDaGota("x").aneis.size)
+    }
+
+    @Test fun `cores vizinhas nunca se parecem`() {
+        fun longe(a: Int, b: Int) = listOf(16, 8, 0).sumOf { kotlin.math.abs((a shr it and 255) - (b shr it and 255)) } > 60
+        repeat(40) { s ->
+            val c = coresLadoALado((1..10).map { "nome $s $it" })
+            assertEquals(10, c.size)
+            assertTrue(c.zipWithNext().all { (a, b) -> longe(a, b) })
+            assertTrue(c.windowed(3).all { (a, _, b) -> longe(a, b) })
+        }
+    }
 }

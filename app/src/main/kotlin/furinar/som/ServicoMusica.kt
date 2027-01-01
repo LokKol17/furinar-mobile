@@ -22,9 +22,10 @@ import com.google.common.util.concurrent.SettableFuture
 import furinar.app
 import furinar.biblioteca.lerCapa
 import furinar.telas.Principal
+import furinar.telas.gota
+import java.util.concurrent.Executors
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import java.util.concurrent.Executors
 
 /** O carro e o assistente do Google: nem todo celular os trata como parte do sistema. */
 private val CONHECIDOS = setOf(
@@ -167,7 +168,9 @@ class ServicoMusica : MediaLibraryService() {
 
         override fun decodeBitmap(dados: ByteArray) = fazer { BitmapFactory.decodeByteArray(dados, 0, dados.size) }
 
-        override fun loadBitmap(uri: Uri) = fazer { lerCapa(applicationContext, uri, 512, grande = false) }
+        override fun loadBitmap(uri: Uri) = fazer {
+            lerCapa(applicationContext, uri, 512, grande = false) ?: app.tocador.estado.value.fila.find { it.faixa.uri == uri }?.faixa?.gota?.imagem(512)
+        }
 
         private fun fazer(bloco: () -> Bitmap?): ListenableFuture<Bitmap> {
             val futuro = SettableFuture.create<Bitmap>()

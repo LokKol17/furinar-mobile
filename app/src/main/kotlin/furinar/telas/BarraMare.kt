@@ -68,7 +68,8 @@ private val ABAIXO = 24.dp
  * lida ao desenhar, para o avanço não refazer a tela.
  *
  * Com [agua], que pinta a partir do canto de cima da barra, a onda é a mesma
- * água que continua embaixo dela; sem, é só translúcida.
+ * água que continua embaixo dela; sem, é só translúcida. Com [soMostra], não
+ * tem a gota nem responde ao toque.
  */
 @Composable
 fun BarraMare(
@@ -78,6 +79,7 @@ fun BarraMare(
     aoArrastar: (Float?) -> Unit,
     aoBuscar: (Float) -> Unit,
     modifier: Modifier = Modifier,
+    soMostra: Boolean = false,
     agua: (DrawScope.() -> Unit)? = null,
 ) {
     val cores = LocalCores.current
@@ -101,27 +103,31 @@ fun BarraMare(
             .fillMaxWidth()
             .height(ALTURA_MARE + ABAIXO)
             .onSizeChanged { largura = it.width }
-            .systemGestureExclusion()
-            .semantics {
-                contentDescription = nome
-                stateDescription = falado
-                progressBarRangeInfo = ProgressBarRangeInfo(if (duracaoMs > 0) segundos * 1000f / duracaoMs else 0f, 0f..1f)
-                setProgress { buscar(it.coerceIn(0f, 1f)); true }
-            }
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    val dedo = awaitFirstDown()
-                    fun em(x: Float) = (x / size.width).coerceIn(0f, 1f)
-                    fun mudar(v: Float?) { arrasto = v; avisar(v) }
-                    mudar(em(dedo.position.x))
-                    val soltou = horizontalDrag(dedo.id) {
-                        mudar(em(it.position.x))
-                        it.consume()
+            .then(
+                if (soMostra) Modifier
+                else Modifier
+                    .systemGestureExclusion()
+                    .semantics {
+                        contentDescription = nome
+                        stateDescription = falado
+                        progressBarRangeInfo = ProgressBarRangeInfo(if (duracaoMs > 0) segundos * 1000f / duracaoMs else 0f, 0f..1f)
+                        setProgress { buscar(it.coerceIn(0f, 1f)); true }
                     }
-                    if (soltou) arrasto?.let(buscar)
-                    mudar(null)
-                }
-            },
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            val dedo = awaitFirstDown()
+                            fun em(x: Float) = (x / size.width).coerceIn(0f, 1f)
+                            fun mudar(v: Float?) { arrasto = v; avisar(v) }
+                            mudar(em(dedo.position.x))
+                            val soltou = horizontalDrag(dedo.id) {
+                                mudar(em(it.position.x))
+                                it.consume()
+                            }
+                            if (soltou) arrasto?.let(buscar)
+                            mudar(null)
+                        }
+                    },
+            ),
     ) {
         Box(
             Modifier.fillMaxSize().drawWithCache {
@@ -131,7 +137,7 @@ fun BarraMare(
                 val contorno = Path()
                 val corpo = Path()
                 var desenhada = -1f
-                val gota = PathParser().parsePathString("M0,-19C5,-10 9.5,-5 9.5,1.5a9.5,9.5 0 0,1 -19,0C-9.5,-5 -5,-10 0,-19Z").toPath()
+                val gota = PathParser().parsePathString(FORMA_DA_GOTA).toPath()
                 val borda = 11.dp.toPx() // a gota nunca sai pela metade
                 val fino = Stroke(2.dp.toPx(), join = StrokeJoin.Round)
                 val grosso = Stroke(3.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
@@ -170,7 +176,7 @@ fun BarraMare(
                         drawLine(cores.texto.copy(alpha = .36f), Offset(x, linha), Offset(w, linha), 2.dp.toPx())
                         drawLine(cores.acento, Offset(0f, linha), Offset(x, linha), 3.6.dp.toPx(), StrokeCap.Round)
                     }
-                    translate(x.coerceIn(borda, maxOf(borda, w - borda)), linha + 1.dp.toPx()) {
+                    if (!soMostra) translate(x.coerceIn(borda, maxOf(borda, w - borda)), linha + 1.dp.toPx()) {
                         scale(density * if (arrasto != null) 1.25f else 1f, pivot = Offset.Zero) { drawPath(gota, cores.texto) }
                     }
                 }
