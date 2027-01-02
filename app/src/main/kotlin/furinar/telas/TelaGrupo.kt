@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import furinar.R
 import furinar.biblioteca.Album
+import furinar.biblioteca.FORA_DO_ALEATORIO
 import furinar.biblioteca.Faixa
 import furinar.biblioteca.Playlist
 import furinar.biblioteca.agruparDecadas
@@ -149,6 +150,9 @@ fun TelaGrupo(nav: Navegador, destino: Destino) {
                     Modifier.padding(bottom = 8.dp),
                     contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) { items(grupo.recortes, key = { it.chave }) { r -> Etiqueta(r.nome, r.chave == recorte) { recorte = if (r.chave == recorte) null else r.chave } } }
+            }
+            if (destino == Destino.MaisTocadas) item(key = "retrospectiva") {
+                LinhaDeMenu(Icones.relogio, stringResource(R.string.retrospectiva), detalhe = stringResource(R.string.retrospectiva_resumo)) { nav.abrir(Destino.Retrospectiva()) }
             }
             if (destino == Destino.Baixadas) item(key = "andamento") { Baixando() }
             if (grupo.faixas.isEmpty() && grupo.vazio != null) item(key = "vazio") {
@@ -285,7 +289,16 @@ private fun montar(destino: Destino): Grupo? {
             if (destino == Destino.Novas) Grupo(stringResource(R.string.chegou_agora), null, hoje.novas, Icones.adicionar)
             else Grupo(stringResource(R.string.esquecidas), stringResource(R.string.esquecidas_texto), hoje.esquecidas, Icones.lua)
         }
-        Destino.Configuracoes, Destino.Servidor, Destino.Contas, Destino.Permissao, Destino.Videos -> null
+        Destino.ForaDoAleatorio -> {
+            val gostos by b.gostos.collectAsStateWithLifecycle()
+            val porChave by b.porChave.collectAsStateWithLifecycle()
+            Grupo(
+                stringResource(R.string.fora_do_aleatorio), null,
+                remember(gostos, porChave) { gostos.filterValues { it == FORA_DO_ALEATORIO }.keys.mapNotNull(porChave::get).sortedBy { it.busca } },
+                Icones.semAleatorio, vazio = R.string.fora_vazio to R.string.fora_vazio_dica,
+            )
+        }
+        Destino.Configuracoes, Destino.Servidor, Destino.Contas, Destino.Permissao, Destino.Videos, is Destino.Retrospectiva -> null
     }
 }
 

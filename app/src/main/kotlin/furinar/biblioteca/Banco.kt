@@ -7,6 +7,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import android.net.Uri
 import furinar.nucleo.Ouvida
+import furinar.nucleo.Tocada
 
 /**
  * O que é do usuário e o que custa caro refazer. A lista de músicas não fica
@@ -14,7 +15,7 @@ import furinar.nucleo.Ouvida
  * `caminho` guarda a chave da [Faixa].
  * Bloqueia: nunca chamar na thread da tela.
  */
-class Banco(contexto: Context) : SQLiteOpenHelper(contexto, "furinar.db", null, 3) {
+class Banco(contexto: Context) : SQLiteOpenHelper(contexto, "furinar.db", null, 4) {
     init {
         setWriteAheadLoggingEnabled(true)
     }
@@ -34,7 +35,7 @@ class Banco(contexto: Context) : SQLiteOpenHelper(contexto, "furinar.db", null, 
         db.execSQL("CREATE TABLE mares(caminho TEXT PRIMARY KEY, modificada INTEGER NOT NULL, pontos BLOB)")
         db.execSQL("CREATE TABLE anos(caminho TEXT PRIMARY KEY, ano INTEGER NOT NULL) WITHOUT ROWID")
         db.execSQL("CREATE TABLE letras(caminho TEXT PRIMARY KEY, texto TEXT, quando INTEGER NOT NULL)")
-        onUpgrade(db, 1, 3)
+        onUpgrade(db, 1, 4)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, antiga: Int, nova: Int) {
@@ -50,6 +51,14 @@ class Banco(contexto: Context) : SQLiteOpenHelper(contexto, "furinar.db", null, 
             db.execSQL(
                 "CREATE TABLE por_enviar(id INTEGER PRIMARY KEY AUTOINCREMENT, conta TEXT NOT NULL, artista TEXT NOT NULL, " +
                     "titulo TEXT NOT NULL, album TEXT, duracao INTEGER NOT NULL, quando INTEGER NOT NULL)",
+            )
+        }
+        if (antiga < 4) {
+            db.execSQL("CREATE TABLE gostos(caminho TEXT PRIMARY KEY, gosto INTEGER NOT NULL) WITHOUT ROWID")
+            // Cada escuta, para a retrospectiva; o nome vai junto porque a música pode ser apagada
+            db.execSQL(
+                "CREATE TABLE historico(quando INTEGER PRIMARY KEY, caminho TEXT NOT NULL, titulo TEXT NOT NULL, " +
+                    "artista TEXT, duracao INTEGER NOT NULL)",
             )
         }
     }
@@ -82,7 +91,10 @@ class Banco(contexto: Context) : SQLiteOpenHelper(contexto, "furinar.db", null, 
     }
 
     /** Junta o que veio de uma cópia ao que já existe: nada daqui se perde, e repetir não soma de novo. */
-    fun juntarCopia(favoritas: Map<String, Long>, escutas: Map<String, Escuta>, playlists: List<Pair<String, List<String>>>) {
+    fun juntarCopia(
+        favoritas: Map<String, Long>, escutas: Map<String, Escuta>, playlists: List<Pair<String, List<String>>>,
+        gostos: Map<String, Int>, historico: List<Tocada>,
+    ) {
         val tenho = escutas()
         transacao {
             favoritas.forEach { (c, quando) -> execSQL("INSERT OR IGNORE INTO favoritas VALUES(?, ?)", arrayOf<Any>(c, quando)) }
@@ -91,6 +103,8 @@ class Banco(contexto: Context) : SQLiteOpenHelper(contexto, "furinar.db", null, 
                 val ultima = maxOf(e.ultima, tenho[c]?.ultima ?: 0)
                 execSQL("INSERT OR REPLACE INTO escutas VALUES(?, ?, ?)", arrayOf<Any>(c, vezes, ultima))
             }
+            gostos.forEach { (c, g) -> execSQL("INSERT OR IGNORE INTO gostos VALUES(?, ?)", arrayOf<Any>(c, g)) }
+            historico.forEach { lembrar(it) }
         }
         val existentes = playlists().associateBy { it.nome }
         playlists.forEach { (nome, chaves) ->
@@ -103,12 +117,35 @@ class Banco(contexto: Context) : SQLiteOpenHelper(contexto, "furinar.db", null, 
     fun escutas(): Map<String, Escuta> =
         ler("SELECT caminho, vezes, ultima FROM escutas") { it.getString(0) to Escuta(it.getInt(1), it.getLong(2)) }.toMap()
 
-    fun contar(caminho: String, quando: Long) = writableDatabase.execSQL(
-        "INSERT INTO escutas VALUES(?1, 1, ?2) ON CONFLICT(caminho) DO UPDATE SET vezes = vezes + 1, ultima = ?2"
-            .takeIf { temUpsert } ?: "INSERT OR REPLACE INTO escutas VALUES(?1, " +
-            "COALESCE((SELECT vezes FROM escutas WHERE caminho = ?1), 0) + 1, ?2)",
-        arrayOf<Any>(caminho, quando),
-    )
+    fun contar(t: Tocada) = transacao {
+        execSQL(
+            "INSERT INTO escutas VALUES(?1, 1, ?2) ON CONFLICT(caminho) DO UPDATE SET vezes = vezes + 1, ultima = ?2"
+                .takeIf { temUpsert } ?: "INSERT OR REPLACE INTO escutas VALUES(?1, " +
+                "COALESCE((SELECT vezes FROM escutas WHERE caminho = ?1), 0) + 1, ?2)",
+            arrayOf<Any>(t.chave, t.quando),
+        )
+        lembrar(t)
+    }
+
+    private fun SQLiteDatabase.lembrar(t: Tocada) =
+        execSQL("INSERT OR IGNORE INTO historico VALUES(?, ?, ?, ?, ?)", arrayOf<Any?>(t.quando, t.chave, t.titulo, t.artista, t.duracaoMs))
+
+    /** Tudo o que se ouviu desde a 0.7.9, na ordem. */
+    fun historico(): List<Tocada> = ler("SELECT quando, caminho, titulo, artista, duracao FROM historico ORDER BY quando") {
+        Tocada(it.getLong(0), it.getString(1), it.getString(2), it.getString(3), it.getLong(4))
+    }
+
+    fun apagarHistorico() {
+        writableDatabase.delete("historico", null, null)
+    }
+
+    fun gostos(): Map<String, Int> = ler("SELECT caminho, gosto FROM gostos") { it.getString(0) to it.getInt(1) }.toMap()
+
+    /** 0 = como qualquer outra. */
+    fun definirGosto(caminho: String, gosto: Int) {
+        if (gosto == 0) writableDatabase.delete("gostos", "caminho = ?", arrayOf(caminho))
+        else writableDatabase.execSQL("INSERT OR REPLACE INTO gostos VALUES(?, ?)", arrayOf<Any>(caminho, gosto))
+    }
 
     /** O SQLite só tem `ON CONFLICT DO UPDATE` desde a 3.24 (Android 11). */
     private val temUpsert get() = android.os.Build.VERSION.SDK_INT >= 30

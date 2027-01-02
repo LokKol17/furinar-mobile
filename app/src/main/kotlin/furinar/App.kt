@@ -37,6 +37,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** Quem abriu um arquivo quer ouvi-lo já: uma biblioteca enorme não o segura. */
 private const val ESPERA_DA_BIBLIOTECA_MS = 3_000L
 
+/** O Android dá uns 10 s para um botão de fora do app começar a tocar. */
+private const val ESPERA_DO_BOTAO_MS = 7_000L
+
 /** Um de cada por processo; a tela e o serviço de música usam os mesmos. */
 class App : Application(), SingletonImageLoader.Factory {
     val escopo = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -96,6 +99,15 @@ class App : Application(), SingletonImageLoader.Factory {
         }
     }
 
+    /** Deixa a biblioteca inteira embaralhada, pronta para tocar. `false` se não há músicas. */
+    suspend fun embaralharTudo(): Boolean {
+        val tocador = acordar()
+        val lista = withTimeoutOrNull(ESPERA_DO_BOTAO_MS) { biblioteca.faixas.filterNotNull().first() }.orEmpty()
+        if (lista.isEmpty()) return false
+        tocador.tocarEmbaralhado(tocador.tocaveis(lista), ja = false)
+        return true
+    }
+
     /** Sai da conta e apaga tudo o que veio dela. Nada muda no servidor. */
     suspend fun sairDoServidor() {
         tocador.semServidor()
@@ -107,6 +119,7 @@ class App : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         escopo.launch(Dispatchers.IO) { limparCapas(this@App) }
+        escopo.launch(Dispatchers.IO) { runCatching { criarAtalho(this@App) } }
     }
 }
 

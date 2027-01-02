@@ -73,6 +73,10 @@ data class Playlist(val id: String, val nome: String, val chaves: List<String>, 
 @Immutable
 data class Escuta(val vezes: Int, val ultima: Long)
 
+/** O que o usuário acha de uma música no aleatório; o normal não é guardado. */
+const val FORA_DO_ALEATORIO = -1
+const val TOCAR_MAIS = 1
+
 /** Ao pôr faixas numa playlist. */
 enum class Adicao { FEITA, JA_ESTAVA, SO_NO_CELULAR }
 

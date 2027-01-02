@@ -27,6 +27,10 @@ data class Copia(
     val playlists: List<PlaylistCopiada>,
     /** Textos, números inteiros e sim ou não. */
     val ajustes: Map<String, Any>,
+    /** Música e se é para tocar mais (`true`) ou ficar fora do aleatório. */
+    val gostos: Map<Int, Boolean> = emptyMap(),
+    /** Música e quando foi ouvida. */
+    val historico: List<Pair<Int, Long>> = emptyList(),
 )
 
 fun escreverCopia(c: Copia): String = JSONObject()
@@ -44,6 +48,8 @@ fun escreverCopia(c: Copia): String = JSONObject()
     .put("escutas", JSONArray(c.escutas.map { (m, e) -> JSONArray(listOf(m, e.first, e.second)) }))
     .put("playlists", JSONArray(c.playlists.map { JSONObject().put("nome", it.nome).put("musicas", JSONArray(it.musicas)) }))
     .put("ajustes", JSONObject(c.ajustes))
+    .put("gostos", JSONArray(c.gostos.map { (m, mais) -> JSONArray(listOf(m, if (mais) 1 else 0)) }))
+    .put("historico", JSONArray(c.historico.map { (m, quando) -> JSONArray(listOf(m, quando)) }))
     .toString()
 
 /** `null` se não é uma cópia do Furinar, ou é de uma versão mais nova. O que estiver estragado nela fica de fora. */
@@ -75,6 +81,8 @@ fun lerCopia(texto: String): Copia? {
         ajustes = j.optJSONObject("ajustes")?.let { a ->
             a.keys().asSequence().mapNotNull { k -> a.opt(k)?.takeIf { it is String || it is Int || it is Boolean }?.let { k to it } }.toMap()
         }.orEmpty(),
+        gostos = j.lista("gostos") { numeros(it, 2) }.filterNotNull().associate { (m, mais) -> m.toInt() to (mais == 1L) },
+        historico = j.lista("historico") { numeros(it, 2) }.filterNotNull().map { (m, quando) -> m.toInt() to quando },
     )
 }
 

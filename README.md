@@ -47,8 +47,11 @@ One tap shuffles your whole library, or just your favorites, a genre or a decade
 
 - Artists are spread apart, and what you heard recently is left for later
 - Shuffled by accident? **Undo** brings the old queue back, at the same spot
+- Keep a song out of shuffle, or make another come up more often
+- A quick settings button shuffles everything without opening the app
 - When the queue ends, similar songs from your own library follow
 - Search forgives typos: "Bethoven" finds Beethoven
+- **Your recap** of each month and year becomes a card to share, made on the phone itself
 
 </td>
 </tr>

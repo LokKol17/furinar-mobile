@@ -15,6 +15,8 @@ class CopiaTest {
         escutas = mapOf(1 to (7 to 1767323045999L)),
         playlists = listOf(PlaylistCopiada("Viagem ☀", listOf(1, 0, 1)), PlaylistCopiada("Vazia", emptyList())),
         ajustes = mapOf("tela_acesa" to true, "transicao" to 6, "eq_ganhos" to "0,1.5"),
+        gostos = mapOf(0 to false, 1 to true),
+        historico = listOf(1 to 1767323045999L, 1 to 1767323999999L),
     )
 
     @Test
@@ -26,6 +28,14 @@ class CopiaTest {
         assertNull(lerCopia("#EXTM3U"))
         assertNull(lerCopia("""{"tipo":"outra","versao":1}"""))
         assertNull(lerCopia("""{"tipo":"furinar-copia","versao":99}"""))
+    }
+
+    @Test
+    fun `uma copia de antes dos gostos e do historico ainda serve`() {
+        val c = assertNotNull(lerCopia("""{"tipo":"furinar-copia","versao":1,"musicas":[{"chave":"b","titulo":"B"}],"favoritas":[[0,1]]}"""))
+        assertEquals(mapOf(0 to 1L), c.favoritas)
+        assertEquals(emptyMap(), c.gostos)
+        assertEquals(emptyList(), c.historico)
     }
 
     @Test

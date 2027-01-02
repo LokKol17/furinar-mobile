@@ -4,18 +4,21 @@ import kotlin.random.Random
 
 /** Quanto do lugar de cada música entre as do mesmo artista é sorte; o resto é distância. */
 private const val FOLGA = .4
+/** As preferidas caem neste pedaço do começo: três vezes mais perto, em média. */
+private const val COMECO = 1 / 3.0
 
 /**
  * Todas as posições uma vez, embaralhadas, com a [atual] em primeiro (ou sem
  * primeira certa, se for negativa). As músicas de um mesmo [artista] ficam
  * espalhadas pela fila. [recencia] vai de 0 a 1: quanto maior, mais para o fim
- * a música tende a ir.
+ * a música tende a ir. As [preferida]s vêm mais para o começo, que é o que se chega a ouvir.
  */
 fun ordemAleatoria(
     total: Int,
     atual: Int,
     sorte: Random,
     artista: (Int) -> String? = { null },
+    preferida: (Int) -> Boolean = { false },
     recencia: (Int) -> Double = { 0.0 },
 ): IntArray {
     val lugar = DoubleArray(total)
@@ -27,7 +30,7 @@ fun ordemAleatoria(
         grupo.shuffled(sorte).forEachIndexed { k, i ->
             val p = ((k + FOLGA * sorte.nextDouble()) / grupo.size + inicio) % 1.0
             val espera = recencia(i).coerceIn(0.0, 1.0) / 2
-            lugar[i] = espera + p * (1 - espera)
+            lugar[i] = espera + p * (1 - espera) * (if (preferida(i)) COMECO else 1.0)
         }
     }
     val ordem = (0 until total).sortedBy { lugar[it] }.toIntArray()

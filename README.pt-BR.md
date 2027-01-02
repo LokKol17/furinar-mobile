@@ -47,8 +47,11 @@ Um toque embaralha a biblioteca inteira, ou só as favoritas, um gênero ou uma 
 
 - O aleatório espalha os artistas e deixa para depois o que você ouviu há pouco
 - Embaralhou sem querer? **Desfazer** traz a fila de volta, no mesmo ponto
+- Tire uma música do aleatório, ou faça outra aparecer mais
+- Um botão nas configurações rápidas embaralha tudo sem abrir o app
 - Quando a fila acaba, seguem músicas parecidas da sua própria biblioteca
 - A busca perdoa erros: "Bethoven" acha Beethoven
+- **Sua retrospectiva** de cada mês e ano vira um cartão para compartilhar, feito no próprio celular
 
 </td>
 </tr>

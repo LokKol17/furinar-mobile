@@ -1,10 +1,14 @@
 package furinar.telas
 
+import android.app.StatusBarManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.DocumentsContract
 import android.provider.Settings
+import androidx.annotation.RequiresApi
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -36,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -43,9 +48,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import furinar.BotaoRapido
 import furinar.BuildConfig
 import furinar.Preferencias
 import furinar.R
+import furinar.biblioteca.FORA_DO_ALEATORIO
 import furinar.biblioteca.escreverArquivo
 import furinar.biblioteca.lerArquivoDeCopia
 import java.time.LocalDate
@@ -74,6 +81,9 @@ fun TelaConfiguracoes(nav: Navegador) {
     val eqGanhos by p.eqGanhos.fluxo.collectAsStateWithLifecycle()
     val telaAcesa by p.telaAcesa.fluxo.collectAsStateWithLifecycle()
     val escolherLrc = lembrarEscolhaDeLrc()
+    val aguaNaBatida by p.aguaNaBatida.fluxo.collectAsStateWithLifecycle()
+    val gostos by app.biblioteca.gostos.collectAsStateWithLifecycle()
+    val fora = remember(gostos) { gostos.count { it.value == FORA_DO_ALEATORIO } }
     val continuar by p.continuarTocando.fluxo.collectAsStateWithLifecycle()
     val avisarVersao by p.avisarVersao.fluxo.collectAsStateWithLifecycle()
     val versaoNova by app.atualizacao.nova.collectAsStateWithLifecycle()
@@ -120,7 +130,12 @@ fun TelaConfiguracoes(nav: Navegador) {
                     transicao, detalhe = R.string.transicao_texto,
                 ) { p.transicao.valor = it }
                 Chave(R.string.continuar_tocando, R.string.continuar_tocando_texto, continuar) { p.continuarTocando.valor = it }
+                if (fora > 0) LinhaDeMenu(null, stringResource(R.string.fora_do_aleatorio), detalhe = pluralStringResource(R.plurals.n_musicas, fora, fora)) { nav.abrir(Destino.ForaDoAleatorio) }
+                if (Build.VERSION.SDK_INT >= 33) LinhaDeMenu(null, stringResource(R.string.botao_rapido), detalhe = stringResource(R.string.botao_rapido_texto)) {
+                    porBotaoRapido(contexto) { app.escopo.launch { nav.recado(recursos.getString(R.string.botao_rapido_ja)) } }
+                }
                 Chave(R.string.nivelar, R.string.nivelar_texto, nivelar) { p.nivelarVolume.valor = it }
+                Chave(R.string.agua_na_batida, R.string.agua_na_batida_texto, aguaNaBatida) { p.aguaNaBatida.valor = it }
                 LinhaDeMenu(null, stringResource(R.string.som_para), detalhe = stringResource(R.string.som_para_texto)) {
                     val app = Uri.fromParts("package", contexto.packageName, null)
                     runCatching { contexto.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app)) }
@@ -173,6 +188,17 @@ fun TelaConfiguracoes(nav: Navegador) {
                 )
             }
         }
+    }
+}
+
+/** O Android pergunta se põe o botão, mas não diz nada a quem já o tem. */
+@RequiresApi(33)
+private fun porBotaoRapido(contexto: Context, jaTem: () -> Unit) {
+    runCatching {
+        contexto.getSystemService(StatusBarManager::class.java).requestAddTileService(
+            ComponentName(contexto, BotaoRapido::class.java), contexto.getString(R.string.embaralhar),
+            android.graphics.drawable.Icon.createWithResource(contexto, R.drawable.embaralhar), contexto.mainExecutor,
+        ) { if (it == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED) jaTem() }
     }
 }
 

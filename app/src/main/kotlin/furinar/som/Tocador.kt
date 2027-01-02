@@ -24,7 +24,10 @@ import furinar.Escutas
 import furinar.Preferencias
 import furinar.biblioteca.Banco
 import furinar.biblioteca.Biblioteca
+import furinar.biblioteca.FORA_DO_ALEATORIO
 import furinar.biblioteca.Faixa
+import furinar.biblioteca.TOCAR_MAIS
+import furinar.nucleo.Batida
 import furinar.nucleo.EQ_PLANO
 import furinar.nucleo.ErroServidor
 import furinar.nucleo.Perfil
@@ -104,6 +107,10 @@ class Tocador(
     /** A mesma nos dois players: um equalizador de outro app continua valendo na transição. */
     private val sessaoDeSom = Util.generateAudioSessionId(contexto)
 
+    /** O grave do que cada player toca; antes do primeiro player, que já entra aqui. */
+    private val batidas = HashMap<ExoPlayer, Batida>()
+    private var medindoBatida = false
+
     private val _principal = MutableStateFlow(novoPlayer(comFoco = true))
     /** O player da faixa atual. Só troca numa transição entre músicas. */
     val principal: StateFlow<ExoPlayer> = _principal.asStateFlow()
@@ -132,6 +139,8 @@ class Tocador(
     val pronta: Deferred<Unit> get() = _pronta
 
     private var fila: List<NaFila> = emptyList()
+    /** As que ficaram fora deste aleatório; voltam ao lugar quando ele é desligado. */
+    private var deLado: List<NaFila> = emptyList()
     private var pos = 0
     private var proximaChave = 0L
     private var ultima: String? = null
@@ -172,7 +181,8 @@ class Tocador(
             // MP3 sem índice: avança pela taxa, em vez de não avançar
             DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true),
         ).setLoadErrorHandlingPolicy(Insistencia)
-        return ExoPlayer.Builder(contexto, ComEqualizador(contexto) { ganhosEq }, fontes)
+        val batida = Batida().also { it.ligada = medindoBatida }
+        return ExoPlayer.Builder(contexto, ComEqualizador(contexto, batida) { ganhosEq }, fontes)
             .setAudioAttributes(MUSICA, comFoco)
             // Fone desconectado pausa, e nunca passa sozinho para o alto-falante
             .setHandleAudioBecomingNoisy(true)
@@ -180,6 +190,7 @@ class Tocador(
             .setMaxSeekToPreviousPositionMs(3_000)
             .build()
             .also {
+                batidas[it] = batida
                 it.audioSessionId = sessaoDeSom
                 it.addListener(Ouvinte(it))
                 it.semVideo(true)
@@ -188,13 +199,22 @@ class Tocador(
 
     fun posicaoMs(): Long = player.currentPosition
 
+    /** Só enquanto alguém olha a água balançar. */
+    fun medirBatida(sim: Boolean) {
+        medindoBatida = sim
+        batidas.values.forEach { it.ligada = sim }
+    }
+
+    /** O maior salto do grave desde a última pergunta, de 0 a 1. */
+    fun batida(): Float = batidas[player]?.forca(SystemClock.elapsedRealtime()) ?: 0f
+
     // ---- comandos ----
 
     fun tocar(lista: List<Faixa>, indice: Int) {
         if (lista.isEmpty()) return
         val inicio = indice.coerceIn(lista.indices)
         if (_estado.value.aleatorio) {
-            carregar(sortear(lista, inicio).map { nova(lista[it], it) }, 0)
+            carregarSorteada(lista, inicio)
         } else {
             carregar(lista.mapIndexed { i, f -> nova(f, i) }, inicio)
         }
@@ -202,26 +222,53 @@ class Tocador(
         tocarAgora()
     }
 
-    /** Começa pela [primeira], ou por qualquer uma. */
-    fun tocarEmbaralhado(lista: List<Faixa>, primeira: Faixa? = null) {
+    /** Começa pela [primeira], ou por qualquer uma. Com [ja] falso, só deixa pronta: outro manda tocar. */
+    fun tocarEmbaralhado(lista: List<Faixa>, primeira: Faixa? = null, ja: Boolean = true) {
         if (lista.isEmpty()) return
         definirAleatorio(true)
         // Pela chave: os dados da faixa podem ter sido completados depois que a tela a escolheu
         val inicio = if (primeira == null) -1 else lista.indexOfFirst { it.chave == primeira.chave }
-        carregar(sortear(lista, inicio).map { nova(lista[it], it) }, 0)
+        carregarSorteada(lista, inicio)
         erros = 0
-        tocarAgora()
+        if (ja) tocarAgora()
     }
 
-    /** O aleatório que espalha os artistas e deixa para depois o que tocou nos últimos dias. */
-    private fun sortear(lista: List<Faixa>, primeira: Int): IntArray {
+    private fun carregarSorteada(lista: List<Faixa>, primeira: Int) {
+        val todas = lista.mapIndexed { i, f -> nova(f, i) }
+        val ordem = sortear(lista, primeira)
+        carregar(ordem.map(todas::get), 0)
+        deLado = todas.semAs(ordem)
+    }
+
+    private fun List<NaFila>.semAs(ordem: List<Int>): List<NaFila> =
+        if (ordem.size == size) emptyList() else ordem.toHashSet().let { foram -> filterIndexed { i, _ -> i !in foram } }
+
+    /**
+     * O aleatório que espalha os artistas, deixa para depois o que tocou nos últimos dias e segue o
+     * gosto do usuário. Uma lista só de músicas que ele tirou do aleatório toca assim mesmo.
+     */
+    private fun sortear(lista: List<Faixa>, primeira: Int): List<Int> {
         val escutas = biblioteca.escutas.value
+        val gostos = biblioteca.gostos.value
         val agora = System.currentTimeMillis()
+        val servem = lista.indices.filter { it == primeira || gostos[lista[it].chave] != FORA_DO_ALEATORIO }
+            .let { s -> if (s.any { it != primeira }) s else lista.indices.toList() }
         return ordemAleatoria(
-            lista.size, primeira, Random,
-            artista = { lista[it].artista?.let(::normalizarBusca) },
-            recencia = { 1 - (agora - (escutas[lista[it].chave]?.ultima ?: 0)).toDouble() / ESPERA_MS },
-        )
+            servem.size, servem.indexOf(primeira), Random,
+            artista = { lista[servem[it]].artista?.let(::normalizarBusca) },
+            preferida = { gostos[lista[servem[it]].chave] == TOCAR_MAIS },
+            recencia = { 1 - (agora - (escutas[lista[servem[it]].chave]?.ultima ?: 0)).toDouble() / ESPERA_MS },
+        ).map(servem::get)
+    }
+
+    /** O usuário tirou a [faixa] do aleatório: se ela ainda ia tocar nele, não toca mais. */
+    fun tirarDoAleatorio(faixa: Faixa) {
+        if (!_estado.value.aleatorio) return
+        val saem = fila.filterIndexed { i, n -> i > pos && n.faixa.chave == faixa.chave }
+        if (saem.isEmpty()) return
+        fila = fila - saem.toSet()
+        deLado = deLado + saem.filterNot { it.sugerida }
+        filaMudou()
     }
 
     /** As que dá para tocar agora: sem rede, só as que estão no celular. */
@@ -297,6 +344,7 @@ class Tocador(
 
     /** O servidor foi desconectado: o que só estava lá sai da fila, e o som para se era de lá. */
     fun semServidor() {
+        deLado = deLado.filter { it.faixa.noCelular }
         val fica = fila.filter { it.faixa.noCelular }
         if (fica.size == fila.size) return
         val atual = fila[pos]
@@ -327,9 +375,17 @@ class Tocador(
     fun alternarAleatorio() {
         val ligado = !_estado.value.aleatorio
         definirAleatorio(ligado)
-        if (fila.size > 1) {
+        if (fila.size + deLado.size > 1) {
             val atual = fila[pos]
-            fila = if (ligado) sortear(fila.map { it.faixa }, pos).map { fila[it] } else fila.sortedBy { it.original }
+            if (ligado) {
+                val antes = fila
+                val ordem = sortear(antes.map { it.faixa }, pos)
+                fila = ordem.map(antes::get)
+                deLado = antes.semAs(ordem)
+            } else {
+                fila = (fila + deLado).sortedBy { it.original }
+                deLado = emptyList()
+            }
             pos = fila.indexOf(atual)
             filaMudou()
         }
@@ -350,7 +406,10 @@ class Tocador(
     }
 
     /** Velocidade da música, sem mudar o tom. Volta ao normal quando o app reinicia. */
-    fun andar(velocidade: Float) = player.setPlaybackSpeed(velocidade.coerceIn(.5f, 2f))
+    fun andar(velocidade: Float) {
+        player.setPlaybackSpeed(velocidade.coerceIn(.5f, 2f))
+        batidas.values.forEach { it.velocidade = this.velocidade }
+    }
 
     val velocidade get() = player.playbackParameters.speed
 
@@ -404,14 +463,15 @@ class Tocador(
         val todas = biblioteca.faixas.value.orEmpty()
         val favoritas = biblioteca.favoritas.value
         val escutas = biblioteca.escutas.value
+        val gostos = biblioteca.gostos.value
         val guardadas = armazem.guardadas.value
         // Pela internet, só se o usuário já estava ouvindo assim, ou se ela não é cobrada
         val daRede = rede.ligada.value && (!rede.medida || ultimas.last().let { !it.noCelular && guardadas[it.remota?.id]?.completa != true })
         val naFila = fila.mapTo(HashSet()) { it.faixa.chave }
         val agora = System.currentTimeMillis()
         return withContext(Dispatchers.Default) {
-            fun perfil(f: Faixa) = Perfil(f.artista, f.generos, f.ano, f.chave in favoritas, agora - (escutas[f.chave]?.ultima ?: 0) < RECENTE_MS)
-            val servem = todas.filter { it.noCelular || daRede || guardadas[it.remota?.id]?.completa == true }
+            fun perfil(f: Faixa) = Perfil(f.artista, f.generos, f.ano, f.chave in favoritas || gostos[f.chave] == TOCAR_MAIS, agora - (escutas[f.chave]?.ultima ?: 0) < RECENTE_MS)
+            val servem = todas.filter { gostos[it.chave] != FORA_DO_ALEATORIO && (it.noCelular || daRede || guardadas[it.remota?.id]?.completa == true) }
             val fora = servem.indices.filterTo(HashSet()) { servem[it].chave in naFila }
             parecidas(servem.map(::perfil), ultimas.map(::perfil), fora, PARECIDAS, Random).map(servem::get)
         }
@@ -433,6 +493,7 @@ class Tocador(
 
     private fun carregar(nova: List<NaFila>, indice: Int, posicaoMs: Long = 0, preparar: Boolean = true) {
         fila = nova
+        deLado = emptyList()
         abrir(indice, posicaoMs)
         if (preparar) player.prepare()
         filaMudou()
@@ -784,6 +845,7 @@ class Tocador(
         }
 
         override fun onIsPlayingChanged(tocando: Boolean) {
+            batidas[dono]?.tocando(tocando, SystemClock.elapsedRealtime())
             if (fora) return
             ligarRelogio()
             if (tocando) Insistencia.noMeio = true

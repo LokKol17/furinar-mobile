@@ -54,6 +54,17 @@ class OrdemTest {
         assertTrue(media > 65, "$media")
     }
 
+    @Test fun `as preferidas vem antes, mas as recem ouvidas esperam`() {
+        fun media(recencia: (Int) -> Double) = (0 until 200).map { s ->
+            val o = ordemAleatoria(100, -1, Random(s), preferida = { it < 10 }, recencia = recencia)
+            (0 until 10).map { o.indexOf(it) }.average()
+        }.average()
+        val livres = media { 0.0 }
+        assertTrue(livres in 12.0..25.0, "$livres")
+        val ouvidas = media { if (it < 10) 1.0 else 0.0 }
+        assertTrue(ouvidas > 45, "$ouvidas")
+    }
+
     @Test fun `o sorteio do dia e o mesmo o dia todo e outro no seguinte`() {
         val nomes = (1..50).map { "musica $it" }
         fun ordem(dia: Long) = nomes.sortedBy { sorteDoDia(it, dia) }

@@ -6,6 +6,8 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.view.KeyEvent
+import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.BitmapLoader
@@ -39,6 +41,15 @@ private val MediaSession.ControllerInfo.confiavel get() = isTrusted || (isPackag
  * carro. É também o que deixa a música viva com o app fechado.
  */
 class ServicoMusica : MediaLibraryService() {
+    companion object {
+        /** Manda tocar pelo serviço, para o som continuar sem a tela. `false` se o Android não deixou. */
+        fun tocar(contexto: Context): Boolean {
+            val tecla = KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY)
+            val pedido = Intent(contexto, ServicoMusica::class.java).setAction(Intent.ACTION_MEDIA_BUTTON).putExtra(Intent.EXTRA_KEY_EVENT, tecla)
+            return runCatching { ContextCompat.startForegroundService(contexto, pedido) }.isSuccess
+        }
+    }
+
     private var sessao: MediaLibrarySession? = null
     private var trocas: Job? = null
 

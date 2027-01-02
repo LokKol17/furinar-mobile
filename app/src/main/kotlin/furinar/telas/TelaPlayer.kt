@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.onSizeChanged
@@ -232,18 +233,22 @@ fun DrawScope.nevoa(a: Arte, cores: Cores, veu: Float) {
 /**
  * A água do painel, com a capa refletida a partir da crista das ondas. O painel
  * mostra da linha para baixo, e a Maré, o que sobe dela: o desenho é o mesmo.
- * No fundo, a água vira a cor [fim].
+ * No fundo, a água vira a cor [fim]. Com [balanco], o reflexo ondula com a batida.
  */
-fun DrawScope.agua(arte: Arte, cores: Cores, altura: Float, fim: Color = cores.fundoAgua) {
+fun DrawScope.agua(arte: Arte, cores: Cores, altura: Float, fim: Color = cores.fundoAgua, balanco: Balanco? = null) {
     val linha = ALTURA_MARE.toPx()
     drawRect(Brush.verticalGradient(0f to cores.agua, .62f to fim, startY = linha, endY = altura), size = Size(size.width, altura))
     val reflexo = arte.reflexo ?: return
     val sobra = 24.dp.toPx()
     val crista = linha - CRISTA.toPx()
-    drawImage(
-        reflexo, dstOffset = IntOffset(-sobra.toInt(), crista.toInt()),
-        dstSize = IntSize((size.width + 2 * sobra).toInt(), ((size.width + sobra) * ALTURA_REFLEXO + CRISTA.toPx()).coerceAtMost(altura - crista).toInt()),
-        filterQuality = FilterQuality.Medium,
+    val tamanho = IntSize((size.width + 2 * sobra).toInt(), ((size.width + sobra) * ALTURA_REFLEXO + CRISTA.toPx()).coerceAtMost(altura - crista).toInt())
+    if (balanco == null || balanco.forca == 0f) {
+        return drawImage(reflexo, dstOffset = IntOffset(-sobra.toInt(), crista.toInt()), dstSize = tamanho, filterQuality = FilterQuality.Medium)
+    }
+    balanco.desenhar(this, reflexo, -sobra, crista, tamanho)
+    drawRect(
+        Brush.verticalGradient(listOf(cores.acento.copy(alpha = BRILHO_DA_BATIDA * balanco.forca), Color.Transparent), startY = crista, endY = linha + (altura - linha) * .5f),
+        topLeft = Offset(0f, crista), size = Size(size.width, altura - crista),
     )
 }
 
@@ -292,10 +297,11 @@ private fun Painel(nav: Navegador, arte: Arte, estado: Estado, modifier: Modifie
     lembrarMare(estado.fila.getOrNull(estado.posicao + 1)?.faixa)
 
     var altura by remember { mutableIntStateOf(0) }
+    val balanco = if (solto) null else lembrarBalanco(estado.tocando && nav.player)
     Box(modifier) {
         if (!solto) Box(
             Modifier.fillMaxSize().onSizeChanged { altura = it.height }.drawBehind {
-                clipRect(top = ALTURA_MARE.toPx()) { agua(arte, cores, size.height) }
+                clipRect(top = ALTURA_MARE.toPx()) { agua(arte, cores, size.height, balanco = balanco) }
             },
         )
         Column(Modifier.fillMaxSize().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -315,7 +321,7 @@ private fun Painel(nav: Navegador, arte: Arte, estado: Estado, modifier: Modifie
                     tocador.irPara(ms)
                 },
                 modifier = if (solto) Modifier.widthIn(max = 560.dp).padding(horizontal = 24.dp) else Modifier,
-                agua = if (solto) null else { { agua(arte, cores, altura.toFloat()) } },
+                agua = if (solto) null else { { agua(arte, cores, altura.toFloat(), balanco = balanco) } },
             )
             Row(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 24.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 Tempo { arrasto?.let { it * duracao }?.toLong() ?: posicao.longValue }

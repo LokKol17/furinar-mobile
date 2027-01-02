@@ -7,11 +7,13 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import furinar.biblioteca.Faixa
 import furinar.biblioteca.Playlist
 import furinar.nucleo.Paleta
+import furinar.nucleo.Periodo
 
 enum class Aba { INICIO, BIBLIOTECA, BUSCAR }
 
@@ -29,6 +31,9 @@ sealed interface Destino {
     data object Novas : Destino
     /** As que não tocam há um mês. */
     data object Esquecidas : Destino
+    data object ForaDoAleatorio : Destino
+    /** [periodo]: o que abre primeiro; sem ele, o mês atual. */
+    data class Retrospectiva(val periodo: Periodo? = null) : Destino
     data object Configuracoes : Destino
     data object Servidor : Destino
     /** Last.fm e ListenBrainz. */
@@ -53,6 +58,7 @@ sealed interface Folha {
     data object Som : Folha
     data object SairDoServidor : Folha
     data object Opiniao : Folha
+    data object ApagarHistorico : Folha
 }
 
 /** Onde o usuário está no app. */
@@ -69,6 +75,8 @@ class Navegador {
     var folha by mutableStateOf<Folha?>(null)
     /** O convite para contar o que acha do app está à vista no Início. */
     var convite by mutableStateOf(false)
+    /** Sobe quando o histórico é apagado, para a retrospectiva se refazer. */
+    var historicoMudou by mutableIntStateOf(0)
     /** Se o Android deixa ler as músicas do celular. */
     var permitido by mutableStateOf(false)
     val recados = SnackbarHostState()

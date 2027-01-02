@@ -112,6 +112,12 @@ class Arte(
     }
 }
 
+/** A imagem reduzida a um quadrado de [lado] pontos. */
+internal fun pixels(origem: Bitmap, lado: Int): IntArray {
+    val menor = Bitmap.createScaledBitmap(origem, lado, lado, true)
+    return IntArray(lado * lado).also { menor.getPixels(it, 0, lado, 0, 0, lado, lado) }
+}
+
 /** Quanto da altura do reflexo aparece antes de sumir. */
 const val ALTURA_REFLEXO = .56f
 
@@ -179,11 +185,6 @@ class Artes(private val contexto: Context) {
         val pequena = pixels(capa, 40)
         repeat(3) { borrar(pequena, 40, 40, 3) }
         return Arte(paletaDa(corDominante(media)), capa.asImageBitmap(), imagem(pequena, 40, 40), refletir(media, 160))
-    }
-
-    private fun pixels(origem: Bitmap, lado: Int): IntArray {
-        val menor = Bitmap.createScaledBitmap(origem, lado, lado, true)
-        return IntArray(lado * lado).also { menor.getPixels(it, 0, lado, 0, 0, lado, lado) }
     }
 
     private fun imagem(p: IntArray, w: Int, h: Int) = Bitmap.createBitmap(p, w, h, Bitmap.Config.ARGB_8888).asImageBitmap()

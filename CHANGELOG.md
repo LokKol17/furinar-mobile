@@ -4,6 +4,16 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/), e
 
 ## [Unreleased]
 
+## [0.7.9] - 2027-01-02
+
+### Adicionado
+
+- Embaralhar tudo sem abrir o app: segurando o ícone do Furinar ou pelo botão Embaralhar das configurações rápidas do Android.
+- No menu de uma música, "Tocar mais vezes no aleatório" e "Tirar do aleatório". As que ficaram de fora aparecem em Configurações.
+- Retrospectiva: o que você mais ouviu em cada mês e ano, num cartão para compartilhar. Fica em Mais tocadas, e o Início avisa quando a do mês fica pronta. O histórico começa nesta versão, fica só no celular e pode ser apagado.
+- No player, o reflexo da capa balança com o grave da música. Dá para desligar, e a economia de bateria o deixa parado.
+- A cópia de segurança leva também o histórico e as escolhas do aleatório.
+
 ## [0.7.8] - 2027-01-01
 
 ### Adicionado

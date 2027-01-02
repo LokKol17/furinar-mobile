@@ -29,6 +29,8 @@ object Icones {
     val volta by traco("M15,5 L8,12 15,19")
     val mais by traco("M12,5h.01M12,12h.01M12,19h.01", espessura = 3f)
     val aleatorio by traco("M3,6h3.5c5,0 6,12 11,12H21M3,18h3.5c1.6,0 2.8,-1.2 3.8,-2.8M13.7,8.8C14.7,7.2 15.9,6 17.5,6H21M18.5,3.5 L21,6 18.5,8.5M18.5,15.5 L21,18 18.5,20.5")
+    val semAleatorio by traco("M3,18h3.5c1.6,0 2.8,-1.2 3.8,-2.8M13.7,8.8C14.7,7.2 15.9,6 17.5,6H21M18.5,3.5 L21,6 18.5,8.5M4,4 L20,20")
+    val compartilhar by traco(circulo(17.5f, 5.5f, 2.5f), circulo(6.5f, 12f, 2.5f), circulo(17.5f, 18.5f, 2.5f), "M8.7,10.7 L15.3,6.8M8.7,13.3 L15.3,17.2")
     private const val REPETE = "M17,2.5 L20,5.5 17,8.5M4,11.5V9.5a4,4 0 0,1 4,-4h12M7,21.5 L4,18.5 7,15.5M20,12.5v2a4,4 0 0,1 -4,4H4"
     val repetir by traco(REPETE)
     val repetirUma by traco(REPETE, "M11,10.5 L12.3,9.7V14.3")

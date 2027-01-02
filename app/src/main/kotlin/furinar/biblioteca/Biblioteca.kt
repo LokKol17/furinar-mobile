@@ -14,6 +14,7 @@ import furinar.nucleo.FaixaRemota
 import furinar.nucleo.Ficha
 import furinar.nucleo.PlaylistCopiada
 import furinar.nucleo.PlaylistRemota
+import furinar.nucleo.Tocada
 import furinar.nucleo.acharCitadas
 import furinar.nucleo.acharDoM3u
 import furinar.nucleo.casar
@@ -96,6 +97,10 @@ class Biblioteca(
         }
     }.preparar(emptyMap())
 
+    private val _gostos = MutableStateFlow<Map<String, Int>>(emptyMap())
+    /** As que o usuário quer ouvir mais ([TOCAR_MAIS]) ou não quer no aleatório ([FORA_DO_ALEATORIO]). */
+    val gostos: StateFlow<Map<String, Int>> = combine(_gostos, porChave) { g, todas -> g.mapKeys { (c, _) -> todas[c]?.chave ?: c } }.preparar(emptyMap())
+
     private val minhasPlaylists = MutableStateFlow<List<Playlist>>(emptyList())
     val playlists: StateFlow<List<Playlist>> = combine(minhasPlaylists, servidor.playlists, ::juntarPlaylists).preparar(emptyList())
 
@@ -115,6 +120,7 @@ class Biblioteca(
         escopo.launch(Dispatchers.IO) {
             _favoritas.value = banco.favoritas()
             _escutas.value = banco.escutas()
+            _gostos.value = banco.gostos()
             minhasPlaylists.value = banco.playlists()
             lido.complete(Unit)
         }
@@ -258,8 +264,24 @@ class Biblioteca(
         if (faixa.deFora) return
         val agora = System.currentTimeMillis()
         _escutas.update { it + (faixa.chave to Escuta((it[faixa.chave]?.vezes ?: 0) + 1, agora)) }
-        escopo.launch(Dispatchers.IO) { banco.contar(faixa.chave, agora) }
+        escopo.launch(Dispatchers.IO) { banco.contar(Tocada(agora, faixa.chave, faixa.titulo, faixa.artista, faixa.duracaoMs)) }
     }
+
+    /** [gosto]: [TOCAR_MAIS], [FORA_DO_ALEATORIO] ou 0. */
+    fun definirGosto(faixa: Faixa, gosto: Int) {
+        // Guardada antes pela chave do servidor: a de agora toma o lugar dela
+        val velha = faixa.remota?.let { chaveDoServidor(it.id) }?.takeIf { it != faixa.chave }
+        _gostos.update { g -> (if (velha == null) g else g - velha).let { if (gosto == 0) it - faixa.chave else it + (faixa.chave to gosto) } }
+        escopo.launch(Dispatchers.IO) {
+            if (velha != null) banco.definirGosto(velha, 0)
+            banco.definirGosto(faixa.chave, gosto)
+        }
+    }
+
+    /** Cada escuta guardada neste celular, da mais velha para a mais nova. */
+    suspend fun tocadas(): List<Tocada> = withContext(Dispatchers.IO) { banco.historico() }
+
+    suspend fun apagarHistorico() = withContext(Dispatchers.IO) { banco.apagarHistorico() }
 
     // ---- playlists ----
 
@@ -341,16 +363,21 @@ class Biblioteca(
             val favoritas = banco.favoritas()
             val escutas = banco.escutas()
             val playlists = banco.playlists()
+            val gostos = banco.gostos()
+            val historico = banco.historico()
+            val ouvidas = historico.associateBy { it.chave }
             val lugar = LinkedHashMap<String, Int>()
-            (favoritas.keys + escutas.keys + playlists.flatMap { it.chaves }).forEach { lugar.putIfAbsent(it, lugar.size) }
+            (favoritas.keys + escutas.keys + playlists.flatMap { it.chaves } + gostos.keys + ouvidas.keys).forEach { lugar.putIfAbsent(it, lugar.size) }
             escreverCopia(
                 Copia(
                     // A chave é a que estava guardada, mesmo que a música hoje responda por outra
-                    musicas = lugar.keys.map { k -> todas[k]?.citada()?.copy(chave = k) ?: Citada(k, Ficha("", null, null, 0)) },
+                    musicas = lugar.keys.map { k -> todas[k]?.citada()?.copy(chave = k) ?: Citada(k, ouvidas[k]?.run { Ficha(titulo, artista, null, duracaoMs) } ?: Ficha("", null, null, 0)) },
                     favoritas = favoritas.mapKeys { lugar.getValue(it.key) },
                     escutas = escutas.entries.associate { (k, e) -> lugar.getValue(k) to (e.vezes to e.ultima) },
                     playlists = playlists.map { PlaylistCopiada(it.nome, it.chaves.map(lugar::getValue)) },
                     ajustes = preferencias.copiar(),
+                    gostos = gostos.entries.associate { (k, g) -> lugar.getValue(k) to (g == TOCAR_MAIS) },
+                    historico = historico.map { lugar.getValue(it.chave) to it.quando },
                 ),
             )
         }
@@ -375,9 +402,15 @@ class Biblioteca(
                 copia.favoritas.mapKeys { (i, _) -> todas[chaves[i]]?.chave ?: chaves[i] }.filterKeys { !it.startsWith(chaveDoServidor("")) },
                 escutas,
                 copia.playlists.map { p -> p.nome to p.musicas.map(chaves::get).distinct() },
+                copia.gostos.entries.associate { (i, mais) -> chaves[i] to if (mais) TOCAR_MAIS else FORA_DO_ALEATORIO },
+                copia.historico.mapNotNull { (i, quando) ->
+                    val f = copia.musicas[i].ficha
+                    if (f.titulo.isEmpty()) null else Tocada(quando, chaves[i], f.titulo, f.artista, f.duracaoMs)
+                },
             )
             _favoritas.value = banco.favoritas()
             _escutas.value = banco.escutas()
+            _gostos.value = banco.gostos()
             minhasPlaylists.value = banco.playlists()
         }
         preferencias.repor(copia.ajustes)

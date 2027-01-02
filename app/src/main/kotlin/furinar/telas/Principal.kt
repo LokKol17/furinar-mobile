@@ -59,6 +59,7 @@ import furinar.R
 import furinar.app
 import furinar.servidor.ServicoDownloads
 import furinar.som.Aviso
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -68,6 +69,7 @@ val PERMISSAO_MUSICA =
 class Principal : ComponentActivity() {
     companion object {
         const val ABRIR_PLAYER = "abrir_player"
+        const val EMBARALHAR = "furinar.EMBARALHAR"
     }
 
     private val nav get() = app.navegador
@@ -91,6 +93,15 @@ class Principal : ComponentActivity() {
         when (intent.action) {
             Intent.ACTION_VIEW -> intent.data?.let { app.abrirArquivo(it, intent.type) }
             MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH -> app.tocarPedido(intent.getStringExtra(SearchManager.QUERY).orEmpty(), intent.extras)
+            EMBARALHAR -> {
+                val tocador = app.acordar()
+                app.escopo.launch {
+                    val todas = app.biblioteca.faixas.filterNotNull().first()
+                    // A fila da última vez volta antes, para dar para desfazer
+                    tocador.pronta.await()
+                    embaralhar(app, nav, resources, todas)
+                }
+            }
             else -> if (intent.getBooleanExtra(ABRIR_PLAYER, false)) nav.player = true
         }
     }
@@ -201,6 +212,7 @@ private fun Conteudo(nav: Navegador, arte: Arte) {
                 Destino.Contas -> TelaContas(nav)
                 Destino.Videos -> TelaVideos(nav)
                 Destino.Permissao -> PrimeiraVez(nav)
+                is Destino.Retrospectiva -> TelaRetrospectiva(nav, destino)
                 else -> TelaGrupo(nav, destino)
             }
         }

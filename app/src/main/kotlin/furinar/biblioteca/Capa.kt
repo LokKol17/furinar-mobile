@@ -31,6 +31,9 @@ fun lerCapa(contexto: Context, uri: Uri, lado: Int, grande: Boolean): Bitmap? = 
     else -> miniatura(contexto, uri, lado) ?: embutida(lado) { setDataSource(contexto, uri) }
 }
 
+/** Uma imagem que mora na placa de vídeo não pode ser desenhada em outra. */
+internal fun Bitmap.semHardware(): Bitmap = if (config == Bitmap.Config.HARDWARE) copy(Bitmap.Config.ARGB_8888, false) else this
+
 private fun miniatura(contexto: Context, uri: Uri, lado: Int): Bitmap? {
     if (Build.VERSION.SDK_INT < 29) return null
     return runCatching { contexto.contentResolver.loadThumbnail(uri, Size(lado, lado), null) }.getOrNull()

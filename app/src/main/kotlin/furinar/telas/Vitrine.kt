@@ -3,6 +3,7 @@ package furinar.telas
 import androidx.compose.runtime.Immutable
 import furinar.biblioteca.Biblioteca
 import furinar.biblioteca.Escuta
+import furinar.biblioteca.FORA_DO_ALEATORIO
 import furinar.biblioteca.Faixa
 import furinar.biblioteca.agruparArtistas
 import furinar.biblioteca.agruparDecadas
@@ -78,14 +79,15 @@ class Vitrine(biblioteca: Biblioteca, armazem: Armazem, escopo: CoroutineScope) 
         biblioteca.favoritas,
         biblioteca.escutas,
         armazem.guardadas.map { g -> g.filterValues { it.fixada }.keys }.distinctUntilChanged(),
-    ) { porte, favoritas, escutas, baixadas -> montar(porte, favoritas, escutas, baixadas, System.currentTimeMillis()) }
+        biblioteca.gostos,
+    ) { porte, favoritas, escutas, baixadas, gostos -> montar(porte, favoritas, escutas, baixadas, gostos, System.currentTimeMillis()) }
         .flowOn(Dispatchers.Default)
         .stateIn(escopo, SharingStarted.Lazily, Hoje())
 
-    private fun montar(p: Porte, favoritas: Set<String>, escutas: Map<String, Escuta>, baixadas: Set<String>, agora: Long): Hoje {
+    private fun montar(p: Porte, favoritas: Set<String>, escutas: Map<String, Escuta>, baixadas: Set<String>, gostos: Map<String, Int>, agora: Long): Hoje {
         val dia = agora / DIA_MS
         val novas = p.faixas.sortedByDescending { it.adicionada }.take(NOVAS)
-        val esquecidas = p.faixas.filter { agora - (escutas[it.chave]?.ultima ?: 0) > ESQUECIDA_MS }.sortedBy { sorteDoDia(it.chave, dia) }
+        val esquecidas = p.faixas.filter { agora - (escutas[it.chave]?.ultima ?: 0) > ESQUECIDA_MS && gostos[it.chave] != FORA_DO_ALEATORIO }.sortedBy { sorteDoDia(it.chave, dia) }
         val tocadas = escutas.entries.sortedWith(compareBy({ -it.value.vezes }, { -it.value.ultima }))
             .asSequence().mapNotNull { p.porChave[it.key] }.take(MAIS_TOCADAS).toList()
 

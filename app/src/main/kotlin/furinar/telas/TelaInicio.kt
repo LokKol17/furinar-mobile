@@ -392,7 +392,7 @@ private fun VersaoNova(nav: Navegador) {
     val dispensada by app.preferencias.versaoDispensada.fluxo.collectAsStateWithLifecycle()
     val abrir = lembrarPaginaDaVersao()
     // Um aviso por vez
-    val versao = nova?.takeIf { it != dispensada } ?: return Convite(nav)
+    val versao = nova?.takeIf { it != dispensada } ?: return RetrospectivaPronta(nav)
     CartaoDeAviso(
         stringResource(R.string.versao_nova, versao), stringResource(R.string.versao_nova_ver),
         aoAbrir = { abrir(versao) }, aoDispensar = { app.preferencias.versaoDispensada.valor = versao },

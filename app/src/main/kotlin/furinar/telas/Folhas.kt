@@ -51,7 +51,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import furinar.R
 import furinar.biblioteca.Adicao
+import furinar.biblioteca.FORA_DO_ALEATORIO
 import furinar.biblioteca.Faixa
+import furinar.biblioteca.TOCAR_MAIS
 import furinar.nucleo.ErroServidor
 import furinar.nucleo.chaveDoGenero
 import furinar.servidor.ServicoDownloads
@@ -86,6 +88,13 @@ fun Folhas(nav: Navegador) {
         Folha.Dormir -> Subindo(fechar, inteira = true) { Dormir(fechar) }
         Folha.Som -> Subindo(fechar, inteira = true) { FolhaSom() }
         Folha.Opiniao -> Subindo(fechar, inteira = true) { FolhaOpiniao(recado, fechar) }
+        Folha.ApagarHistorico -> AlertDialog(
+            fechar,
+            confirmButton = { TextButton({ fechar(); escopo.launch { app.biblioteca.apagarHistorico(); nav.historicoMudou++ } }) { Text(stringResource(R.string.apagar)) } },
+            dismissButton = { TextButton(fechar) { Text(stringResource(R.string.cancelar)) } },
+            title = { Text(stringResource(R.string.apagar_historico)) },
+            text = { Text(stringResource(R.string.apagar_historico_texto)) },
+        )
         is Folha.NovaPlaylist -> DialogoDeNome(R.string.nova_playlist, "", R.string.criar, fechar, app.servidor.conta.value != null) { nome, noServidor ->
             escopo.launch {
                 try {
@@ -144,6 +153,7 @@ private fun MenuDaFaixa(nav: Navegador, f: Folha.DaFaixa, escopo: CoroutineScope
             nav.folha = null
             app.biblioteca.favoritar(faixa, !favorita)
         }
+        if (!faixa.deFora) LinhasDoAleatorio(nav, faixa, recado)
         if (nav.player) LinhaDeMenu(Icones.equalizador, stringResource(R.string.eq_e_velocidade)) { nav.folha = Folha.Som }
         LinhasDeDownload(nav, listOf(faixa), recado)
         if (faixa.album != null && !faixa.deFora) LinhaDeMenu(Icones.disco, stringResource(R.string.ir_album), detalhe = faixa.album) { nav.abrir(Destino.DoAlbum(faixa.albumChave)) }
@@ -156,6 +166,24 @@ private fun MenuDaFaixa(nav: Navegador, f: Folha.DaFaixa, escopo: CoroutineScope
             escopo.launch { app.biblioteca.tirar(f.playlist, faixa) }
         }
     }
+}
+
+/** Mais disso, menos disso. */
+@Composable
+private fun LinhasDoAleatorio(nav: Navegador, faixa: Faixa, recado: (Int) -> Unit) {
+    val app = lembrarApp()
+    val gostos by app.biblioteca.gostos.collectAsStateWithLifecycle()
+    val gosto = gostos[faixa.chave] ?: 0
+    fun mudar(novo: Int, aviso: Int) {
+        nav.folha = null
+        app.biblioteca.definirGosto(faixa, novo)
+        if (novo == FORA_DO_ALEATORIO) app.tocador.tirarDoAleatorio(faixa)
+        recado(aviso)
+    }
+    if (gosto == FORA_DO_ALEATORIO) return LinhaDeMenu(Icones.aleatorio, stringResource(R.string.voltar_ao_aleatorio)) { mudar(0, R.string.voltou_ao_aleatorio) }
+    if (gosto == TOCAR_MAIS) LinhaDeMenu(Icones.aleatorio, stringResource(R.string.tocar_normal)) { mudar(0, R.string.toca_normal) }
+    else LinhaDeMenu(Icones.aleatorio, stringResource(R.string.tocar_mais)) { mudar(TOCAR_MAIS, R.string.toca_mais) }
+    LinhaDeMenu(Icones.semAleatorio, stringResource(R.string.tirar_do_aleatorio)) { mudar(FORA_DO_ALEATORIO, R.string.saiu_do_aleatorio) }
 }
 
 @Composable

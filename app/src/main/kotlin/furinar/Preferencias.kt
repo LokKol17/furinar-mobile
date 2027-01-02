@@ -56,6 +56,9 @@ class Preferencias(contexto: Context) {
     /** A tela não apaga com a letra sincronizada aberta e tocando. */
     val telaAcesa = logica("tela_acesa", false)
 
+    /** O reflexo da capa balança com o grave da música. */
+    val aguaNaBatida = logica("agua_na_batida", true)
+
     /** No fim da fila, segue com músicas parecidas. */
     val continuarTocando = logica("continuar_tocando", true)
 
@@ -69,6 +72,9 @@ class Preferencias(contexto: Context) {
     /** O convite para contar o que acha do app já apareceu; é um só. */
     val convidou = logica("convidou", false)
 
+    /** A última retrospectiva oferecida no Início e já aberta ou dispensada. */
+    val retroVista = texto("retro_vista", "")
+
     /** As últimas buscas, uma por linha, da mais nova para a mais antiga. Só neste celular. */
     val buscas = texto("buscas", "")
 
@@ -80,7 +86,7 @@ class Preferencias(contexto: Context) {
         "letras_da_internet" to letrasDaInternet, "nivelar_volume" to nivelarVolume, "letra_no_video" to letraNoVideo,
         "adiantar_nos_dados" to adiantarNosDados, "avisar_servidor" to avisarServidor, "eq_ligado" to eqLigado,
         "tela_acesa" to telaAcesa, "continuar_tocando" to continuarTocando,
-        "avisar_versao" to avisarVersao,
+        "avisar_versao" to avisarVersao, "agua_na_batida" to aguaNaBatida,
     )
     private val textosDaCopia = mapOf(
         "ordem_musicas" to ordemMusicas, "ordem_albuns" to ordemAlbuns, "ordem_artistas" to ordemArtistas, "origem" to origem, "eq_ganhos" to eqGanhos,

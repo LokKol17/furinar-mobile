@@ -12,12 +12,11 @@ import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Shader
-import android.view.KeyEvent
 import android.widget.RemoteViews
-import androidx.core.content.ContextCompat
 import androidx.core.graphics.createBitmap
 import furinar.biblioteca.Faixa
 import furinar.biblioteca.lerCapa
+import furinar.biblioteca.semHardware
 import furinar.som.ServicoMusica
 import furinar.som.Tocador
 import furinar.telas.Arte
@@ -93,8 +92,6 @@ class Widget : AppWidgetProvider() {
             Canvas(saida).drawRoundRect(0f, 0f, LADO.toFloat(), LADO.toFloat(), 44f, 44f, tinta)
             return saida
         }
-
-        private fun Bitmap.semHardware() = if (config == Bitmap.Config.HARDWARE) copy(Bitmap.Config.ARGB_8888, false) else this
     }
 
     override fun onUpdate(contexto: Context, gerente: AppWidgetManager, ids: IntArray) = esperar(contexto) { app ->
@@ -108,9 +105,7 @@ class Widget : AppWidgetProvider() {
                 val tocador = contexto.app.acordar()
                 if (tocador.estado.value.tocando) return tocador.alternar()
                 // Pelo serviço, para o som continuar depois deste aviso
-                val tecla = KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY)
-                val tocar = Intent(contexto, ServicoMusica::class.java).setAction(Intent.ACTION_MEDIA_BUTTON).putExtra(Intent.EXTRA_KEY_EVENT, tecla)
-                runCatching { ContextCompat.startForegroundService(contexto, tocar) }
+                ServicoMusica.tocar(contexto)
             }
             ANTERIOR -> esperar(contexto) { it.tocador.anterior() }
             PROXIMA -> esperar(contexto) { it.tocador.proxima() }
