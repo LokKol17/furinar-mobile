@@ -88,11 +88,14 @@ class Acervo(private val contexto: Context, private val biblioteca: Biblioteca) 
     /** O que tocar quando pedem [item]: a lista e o lugar nela. `null` se nada serve. */
     suspend fun pedido(item: MediaItem): Pair<List<Faixa>, Int>? = withContext(Dispatchers.Default) {
         val busca = item.requestMetadata.searchQuery
-        if (busca != null) return@withContext achar(consulta(busca, item.requestMetadata.extras)).takeIf { it.isNotEmpty() }?.let { it to 0 }
+        if (busca != null) return@withContext procurar(busca, item.requestMetadata.extras).takeIf { it.isNotEmpty() }?.let { it to 0 }
         val partes = item.mediaId.split(SEPARA)
         val lista = faixasDe(partes[0])?.takeIf { it.isNotEmpty() } ?: return@withContext null
         lista to lista.indexOfFirst { it.chave == partes.getOrNull(1) }.coerceAtLeast(0)
     }
+
+    /** As músicas de um pedido por voz, na ordem em que devem tocar. */
+    suspend fun procurar(frase: String, extras: Bundle?): List<Faixa> = withContext(Dispatchers.Default) { achar(consulta(frase, extras)) }
 
     /** Pedido por voz: quando o assistente separa o título do artista, a frase inteira atrapalha. */
     private fun consulta(frase: String, extras: Bundle?): String =

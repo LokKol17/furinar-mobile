@@ -139,15 +139,15 @@ private fun MenuDaFaixa(nav: Navegador, f: Folha.DaFaixa, escopo: CoroutineScope
         }
         LinhaDeMenu(Icones.aSeguir, stringResource(R.string.tocar_a_seguir)) { app.tocador.tocarASeguir(listOf(faixa)); nav.folha = null; recado(R.string.vai_tocar_a_seguir) }
         LinhaDeMenu(Icones.fila, stringResource(R.string.por_na_fila)) { app.tocador.porNaFila(listOf(faixa)); nav.folha = null; recado(R.string.posta_na_fila) }
-        LinhaDeMenu(Icones.adicionar, stringResource(R.string.adicionar_playlist)) { nav.folha = Folha.EscolherPlaylist(listOf(faixa)) }
-        LinhaDeMenu(if (favorita) Icones.estrela else Icones.estrelaVazia, stringResource(if (favorita) R.string.tirar_favorita else R.string.favoritar)) {
+        if (!faixa.deFora) LinhaDeMenu(Icones.adicionar, stringResource(R.string.adicionar_playlist)) { nav.folha = Folha.EscolherPlaylist(listOf(faixa)) }
+        if (!faixa.deFora) LinhaDeMenu(if (favorita) Icones.estrela else Icones.estrelaVazia, stringResource(if (favorita) R.string.tirar_favorita else R.string.favoritar)) {
             nav.folha = null
             app.biblioteca.favoritar(faixa, !favorita)
         }
         if (nav.player) LinhaDeMenu(Icones.equalizador, stringResource(R.string.eq_e_velocidade)) { nav.folha = Folha.Som }
         LinhasDeDownload(nav, listOf(faixa), recado)
-        if (faixa.album != null) LinhaDeMenu(Icones.disco, stringResource(R.string.ir_album), detalhe = faixa.album) { nav.abrir(Destino.DoAlbum(faixa.albumChave)) }
-        if (faixa.artista != null && !faixa.video) LinhaDeMenu(Icones.pessoa, stringResource(R.string.ir_artista), detalhe = faixa.artista) { nav.abrir(Destino.DoArtista(faixa.artista)) }
+        if (faixa.album != null && !faixa.deFora) LinhaDeMenu(Icones.disco, stringResource(R.string.ir_album), detalhe = faixa.album) { nav.abrir(Destino.DoAlbum(faixa.albumChave)) }
+        if (faixa.artista != null && !faixa.video && !faixa.deFora) LinhaDeMenu(Icones.pessoa, stringResource(R.string.ir_artista), detalhe = faixa.artista) { nav.abrir(Destino.DoArtista(faixa.artista)) }
         faixa.generos.firstOrNull()?.let { g ->
             LinhaDeMenu(Icones.nota, stringResource(R.string.ir_genero), detalhe = g) { nav.abrir(Destino.DoGenero(chaveDoGenero(g))) }
         }

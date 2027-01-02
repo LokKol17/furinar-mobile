@@ -344,12 +344,12 @@ private fun Titulo(nav: Navegador, faixa: Faixa?) {
             Text(faixa?.titulo.orEmpty(), Modifier.basicMarquee(iterations = 2), maxLines = 1, style = TituloFaixa)
             Text(
                 faixa?.artista ?: stringResource(R.string.artista_desconhecido),
-                Modifier.clickable(enabled = faixa?.artista != null && !faixa.video) { faixa?.artista?.let { nav.abrir(Destino.DoArtista(it)) } }.padding(vertical = 3.dp),
+                Modifier.clickable(enabled = faixa?.artista != null && !faixa.video && !faixa.deFora) { faixa?.artista?.let { nav.abrir(Destino.DoArtista(it)) } }.padding(vertical = 3.dp),
                 color = cores.suave, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
         val favorita = faixa != null && faixa.chave in favoritas
-        Botao(
+        if (faixa?.deFora != true) Botao(
             if (favorita) Icones.estrela else Icones.estrelaVazia,
             stringResource(if (favorita) R.string.tirar_favorita else R.string.favoritar),
             cor = if (favorita) Ouro else cores.texto, tamanho = 28.dp,

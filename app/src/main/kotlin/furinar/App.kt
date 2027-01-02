@@ -2,11 +2,14 @@ package furinar
 
 import android.app.Application
 import android.content.Context
+import android.net.Uri
+import android.os.Bundle
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import furinar.biblioteca.Banco
 import furinar.biblioteca.Biblioteca
 import furinar.biblioteca.Ordenadas
+import furinar.biblioteca.faixaDoArquivo
 import furinar.biblioteca.limparCapas
 import furinar.letras.Letras
 import furinar.servidor.Armazem
@@ -25,8 +28,14 @@ import furinar.telas.podeLerMusicas
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** Quem abriu um arquivo quer ouvi-lo já: uma biblioteca enorme não o segura. */
+private const val ESPERA_DA_BIBLIOTECA_MS = 3_000L
 
 /** Um de cada por processo; a tela e o serviço de música usam os mesmos. */
 class App : Application(), SingletonImageLoader.Factory {
@@ -62,6 +71,29 @@ class App : Application(), SingletonImageLoader.Factory {
             if (biblioteca.faixas.value == null) if (podeLerMusicas()) biblioteca.atualizar() else biblioteca.semCelular()
         }
         return tocador
+    }
+
+    /** Um arquivo que outro app mandou abrir. */
+    fun abrirArquivo(uri: Uri, tipo: String?) {
+        val tocador = acordar()
+        escopo.launch {
+            val musicas = withTimeoutOrNull(ESPERA_DA_BIBLIOTECA_MS) { biblioteca.faixas.filterNotNull().first() }.orEmpty()
+            val faixa = withContext(Dispatchers.IO) { faixaDoArquivo(this@App, uri, tipo, musicas) }
+                ?: return@launch navegador.recado(getString(R.string.nao_tocou, uri.lastPathSegment.orEmpty().substringAfterLast('/')))
+            tocador.tocar(listOf(faixa), 0)
+            navegador.player = true
+        }
+    }
+
+    /** "Toque tal música", dito ao assistente. */
+    fun tocarPedido(frase: String, extras: Bundle?) {
+        val tocador = acordar()
+        escopo.launch {
+            val lista = acervo.procurar(frase, extras)
+            if (lista.isEmpty()) return@launch navegador.recado(getString(R.string.nada_achado))
+            tocador.tocar(lista, 0)
+            navegador.player = true
+        }
     }
 
     /** Sai da conta e apaga tudo o que veio dela. Nada muda no servidor. */

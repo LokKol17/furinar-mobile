@@ -1,11 +1,13 @@
 package furinar.telas
 
 import android.Manifest
+import android.app.SearchManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -84,7 +86,13 @@ class Principal : ComponentActivity() {
     }
 
     private fun atender(intent: Intent?) {
-        if (intent?.getBooleanExtra(ABRIR_PLAYER, false) == true) nav.player = true
+        // Reaberto pela lista de apps recentes, o Android repete o pedido antigo
+        if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        when (intent.action) {
+            Intent.ACTION_VIEW -> intent.data?.let { app.abrirArquivo(it, intent.type) }
+            MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH -> app.tocarPedido(intent.getStringExtra(SearchManager.QUERY).orEmpty(), intent.extras)
+            else -> if (intent.getBooleanExtra(ABRIR_PLAYER, false)) nav.player = true
+        }
     }
 }
 
@@ -137,7 +145,8 @@ private fun Raiz(nav: Navegador) {
         val cores = LocalCores.current
         Box(Modifier.fillMaxSize().drawBehind { drawRect(cores.fundo) }) {
             BackHandler(nav.podeVoltar) { nav.voltar() }
-            if (!nav.permitido && conta == null) {
+            // Um arquivo aberto de outro app toca mesmo sem acesso às músicas
+            if (!nav.permitido && conta == null && !(nav.player && estado.faixa != null)) {
                 Box(Modifier.fillMaxSize().livreDosLados()) {
                     if (nav.pilha.lastOrNull() == Destino.Servidor) TelaServidor(nav) else PrimeiraVez(nav)
                 }

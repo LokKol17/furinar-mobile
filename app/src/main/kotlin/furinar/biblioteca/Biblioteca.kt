@@ -255,6 +255,7 @@ class Biblioteca(
     }
 
     fun contar(faixa: Faixa) {
+        if (faixa.deFora) return
         val agora = System.currentTimeMillis()
         _escutas.update { it + (faixa.chave to Escuta((it[faixa.chave]?.vezes ?: 0) + 1, agora)) }
         escopo.launch(Dispatchers.IO) { banco.contar(faixa.chave, agora) }

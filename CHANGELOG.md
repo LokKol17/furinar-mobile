@@ -4,6 +4,14 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/), e
 
 ## [Unreleased]
 
+## [0.7.8] - 2027-01-01
+
+### Adicionado
+
+- O Furinar se apresenta ao Android como app de música: aparece para abrir arquivos de áudio de outros apps e pode ser escolhido como padrão onde o celular oferece essa opção.
+- Um arquivo aberto de fora toca mesmo que não esteja na biblioteca.
+- "Toque tal música", dito ao assistente do celular, procura na biblioteca.
+
 ## [0.7.7] - 2027-01-01
 
 ### Alterado

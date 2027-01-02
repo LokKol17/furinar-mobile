@@ -5,6 +5,8 @@ import androidx.compose.runtime.Immutable
 import furinar.nucleo.normalizarBusca
 
 private const val DO_SERVIDOR = "srv:"
+/** Um arquivo que outro app mandou abrir e que não está na biblioteca. */
+internal const val DE_FORA = "fora:"
 
 /** A chave de uma faixa ou playlist do servidor. */
 fun chaveDoServidor(id: String) = DO_SERVIDOR + id
@@ -39,6 +41,8 @@ data class Faixa(
     val generos: List<String> = emptyList(),
 ) {
     val noCelular get() = !chave.startsWith(DO_SERVIDOR)
+    /** Só para tocar agora: não entra em favoritas, playlists nem contagem. */
+    val deFora get() = chave.startsWith(DE_FORA)
     val pasta: String get() = chave.substringBeforeLast('/', "")
     val busca: String by lazy(LazyThreadSafetyMode.PUBLICATION) {
         normalizarBusca("$titulo ${artista.orEmpty()} ${album.orEmpty()}")
